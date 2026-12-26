@@ -11,7 +11,7 @@ public static class Diagnostics
         var text = new StringBuilder();
         text.AppendLine($"BR Controller {typeof(Diagnostics).Assembly.GetName().Version}");
         text.AppendLine($"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}");
-        var problem = GamepadSink.FindDriverProblem();
+        var problem = VirtualPad.FindDriverProblem();
         text.AppendLine($"Virtual pad driver: {problem ?? "ready"}");
         if (problem is null) text.AppendLine($"Virtual pad: {TestPad(provider)}");
         try
@@ -29,7 +29,7 @@ public static class Diagnostics
     {
         try
         {
-            using var sink = new GamepadSink();
+            using var sink = VirtualPad.Create();
             DeviceInfo? pad = null;
             if (!SpinWait.SpinUntil(() => (pad = provider.List().LastOrDefault(d => d.IsVirtualXboxPad)) is not null, 8000))
                 return "added, but Windows does not list it as a controller";

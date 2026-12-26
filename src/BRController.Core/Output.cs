@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Exceptions;
@@ -117,6 +118,33 @@ public sealed partial class KeyboardSink : IOutputSink
     private static partial uint SendInput(uint count, ref Input input, int size);
 }
 
+/// <summary>
+/// Entry point to the virtual pad. The ViGEm library unpacks a file when it is first touched, and a failure
+/// there is thrown before any code in <see cref="GamepadSink"/> runs, so it has to be caught from outside.
+/// </summary>
+public static class VirtualPad
+{
+    /// <summary>Returns null when the driver can be used, otherwise what is wrong and what to do.</summary>
+    public static string? FindDriverProblem()
+    {
+        if (!OperatingSystem.IsWindows()) return "The virtual pad only works on Windows.";
+        try { return Check(); }
+        catch (Exception e) { return LoadProblem(e); }
+    }
+
+    public static IOutputSink Create()
+    {
+        try { return Open(); }
+        catch (Exception e) when (e is not InvalidOperationException) { throw new InvalidOperationException(LoadProblem(e), e); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)] private static string? Check() => GamepadSink.FindDriverProblem();
+    [MethodImpl(MethodImplOptions.NoInlining)] private static IOutputSink Open() => new GamepadSink();
+
+    private static string LoadProblem(Exception e) =>
+        $"The virtual pad library could not be loaded ({e.GetBaseException().Message}). Antivirus software may be blocking it. Switch the output to Keyboard to drive without it.";
+}
+
 /// <summary>Virtual Xbox 360 pad through the ViGEmBus driver. Actions without a pad button use their key.</summary>
 public sealed class GamepadSink : IOutputSink
 {
@@ -154,10 +182,8 @@ public sealed class GamepadSink : IOutputSink
         }
     }
 
-    /// <summary>Returns null when the driver can be used, otherwise what is wrong and what to do.</summary>
-    public static string? FindDriverProblem()
+    internal static string? FindDriverProblem()
     {
-        if (!OperatingSystem.IsWindows()) return "The virtual pad only works on Windows.";
         var (client, problem) = Connect();
         client?.Dispose();
         return problem;

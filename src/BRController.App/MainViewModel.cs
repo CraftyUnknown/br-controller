@@ -78,7 +78,7 @@ public sealed class MainViewModel : Observable, IDisposable
         _refresh = new(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, (_, _) => Refresh());
         CheckDriver = new(() =>
         {
-            _driverProblem = IsGamepadOutput ? GamepadSink.FindDriverProblem() : null;
+            _driverProblem = IsGamepadOutput ? VirtualPad.FindDriverProblem() : null;
             foreach (var p in new[] { nameof(IsGamepadOutput), nameof(DriverText), nameof(HasDriverProblem) }) Raise(p);
         });
         CheckDriver.Execute(null);
