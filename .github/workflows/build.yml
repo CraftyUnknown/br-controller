@@ -1,0 +1,70 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tests/BRController.Tests -c Release
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.0.0-dev' }
+          dotnet publish src/BRController.App -c Release -r win-x64 -o publish/win-x64 -p:Version=$version
+      - name: Start the app and check its window
+        shell: pwsh
+        run: |
+          $app = Start-Process publish/win-x64/BRController.exe -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          if ($app.HasExited) { throw "The app exited with code $($app.ExitCode)" }
+          if ($app.MainWindowTitle -ne 'BR Controller') { throw "No main window (title '$($app.MainWindowTitle)')" }
+          $app.CloseMainWindow() | Out-Null
+          if (-not $app.WaitForExit(10000)) { throw 'The app did not close' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BRController-win-x64
+          path: publish/win-x64/BRController.exe
+          if-no-files-found: error
+
+  # Pushing a tag such as v0.2.0 publishes the exe that was just tested.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRController-win-x64
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A release made on the website exists already and only needs the exe.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" BRController.exe --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" BRController.exe --verify-tag --generate-notes \
+              --title "BR Controller $GITHUB_REF_NAME" \
+              --notes "Download **BRController.exe** below and run it on 64-bit Windows. The [setup guide](https://github.com/$GITHUB_REPOSITORY#setup-guide) explains the rest."
+          fi

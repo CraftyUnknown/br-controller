@@ -1,0 +1,47 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="BRController.App.App" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <Color x:Key="SystemAccentColor">#FFC629</Color>
+    <Color x:Key="SystemAccentColorDark1">#E5AE12</Color>
+    <Color x:Key="SystemAccentColorLight1">#FFD35A</Color>
+    <SolidColorBrush x:Key="Bg" Color="#0F161D"/>
+    <SolidColorBrush x:Key="Panel" Color="#182129"/>
+    <SolidColorBrush x:Key="Line" Color="#2A3742"/>
+    <SolidColorBrush x:Key="Ink" Color="#E9EEF2"/>
+    <SolidColorBrush x:Key="Muted" Color="#93A4B2"/>
+    <SolidColorBrush x:Key="Accent" Color="#FFC629"/>
+    <SolidColorBrush x:Key="PowerInk" Color="#4FC38A"/>
+    <SolidColorBrush x:Key="BrakeInk" Color="#F2994A"/>
+    <SolidColorBrush x:Key="DangerInk" Color="#FF6B6B"/>
+    <FontFamily x:Key="Mono">Cascadia Mono, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact"/>
+    <Style Selector="Window"><Setter Property="Background" Value="{StaticResource Bg}"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{StaticResource Panel}"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="18,16"/>
+    </Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.head"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="TextBlock.mono"><Setter Property="FontFamily" Value="{StaticResource Mono}"/></Style>
+    <Style Selector="Button, ComboBox, NumericUpDown, TextBox"><Setter Property="CornerRadius" Value="6"/></Style>
+    <Style Selector="ComboBox"><Setter Property="HorizontalAlignment" Value="Stretch"/></Style>
+    <Style Selector="Button.accent /template/ ContentPresenter"><Setter Property="Foreground" Value="#1B1500"/></Style>
+    <Style Selector="Button"><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="Button.accent"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Button.accent:pointerover /template/ ContentPresenter"><Setter Property="Foreground" Value="#1B1500"/></Style>
+    <Style Selector="ListBox.nav"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="ListBox.nav ListBoxItem">
+      <Setter Property="Padding" Value="14,10"/><Setter Property="Margin" Value="0,2"/>
+      <Setter Property="CornerRadius" Value="8"/><Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected">
+      <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="#26333F"/></Style>
+  </Application.Styles>
+</Application>
