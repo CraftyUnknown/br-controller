@@ -23,6 +23,11 @@ jobs:
           dotnet-version: 10.0.x
       - name: Test
         run: dotnet test tests/BRController.Tests -c Release
+      - name: TEMP xusb
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          "xusb inf: $(@(Get-ChildItem C:\Windows\INF\xusb*.inf).Name) store: $(@(Get-ChildItem C:\Windows\System32\DriverStore\FileRepository -Filter xusb*).Name)"
       - name: Publish
         shell: pwsh
         run: |
@@ -38,44 +43,42 @@ jobs:
           if ($app.MainWindowTitle -ne 'BR Controller') { throw "No main window (title '$($app.MainWindowTitle)')" }
           $app.CloseMainWindow() | Out-Null
           if (-not $app.WaitForExit(10000)) { throw 'The app did not close' }
-      - name: Check the driver messages and the virtual pad with the real driver
-        shell: pwsh
-        run: |
-          function Check($name) {
-            $p = Start-Process publish/win-x64/BRController.exe -ArgumentList '--check', "$name.txt" -PassThru -Wait
-            if ($p.ExitCode -ne 0) { throw "Check failed with code $($p.ExitCode)" }
-            $text = Get-Content "$name.txt" -Raw
-            Write-Host "--- $name`n$text"
-            $text
-          }
-          if ((Check 'without-driver') -notmatch 'driver was not found') { throw 'Missing driver was not recognised' }
-          $url = 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe'
-          Invoke-WebRequest $url -OutFile vigembus.exe
-          $setup = Start-Process ./vigembus.exe -ArgumentList '/quiet', '/norestart' -PassThru -Wait
-          Write-Host "Driver setup exit code: $($setup.ExitCode)"
-          Start-Sleep 5
-          if ((Check 'with-driver') -notmatch 'driver: ready') { throw 'Installed driver was not recognised' }
-      - name: Test the virtual pad
-        env:
-          EXPECT_VIGEMBUS: 1
-        run: dotnet test tests/BRController.Tests -c Release --filter Virtual_pad
-      - name: Show device status
-        if: failure()
-        shell: pwsh
-        run: |
-          Get-PnpDevice | Where-Object { $_.InstanceId -match 'VIGEM|VID_045E|NEFARIUS|ROOT.SYSTEM' } | Format-Table Status, Problem, Class, FriendlyName, InstanceId -AutoSize | Out-String -Width 250
-          pnputil /enum-devices /problem
-          Select-String -Path C:\Windows\INF\setupapi.dev.log -Pattern 'VID_045E|xusb|!!!' | Select-Object -Last 30 | ForEach-Object Line
       - uses: actions/upload-artifact@v4
         with:
           name: BRController-win-x64
           path: publish/win-x64/BRController.exe
           if-no-files-found: error
 
+  # Desktop Windows, because Windows Server has no driver for Xbox pads.
+  virtual-pad:
+    needs: windows
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRController-win-x64
+      - name: Check the exe without and with the ViGEmBus driver
+        shell: pwsh
+        run: |
+          function Check($name) {
+            $p = Start-Process ./BRController.exe -ArgumentList '--check', "$name.txt" -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "Check failed with code $($p.ExitCode)" }
+            $text = Get-Content "$name.txt" -Raw
+            Write-Host "--- $name`n$text"
+            $text
+          }
+          if ((Check 'without-driver') -notmatch 'driver was not found') { throw 'The missing driver was not reported' }
+          Invoke-WebRequest https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe -OutFile vigembus.exe
+          $setup = Start-Process ./vigembus.exe -ArgumentList '/quiet', '/norestart' -PassThru -Wait
+          Write-Host "Driver setup exit code: $($setup.ExitCode)"
+          Start-Sleep 5
+          if ((Check 'with-driver') -notmatch 'Virtual pad: works') { throw 'The virtual pad does not work' }
+
   # Pushing a tag such as v0.2.0 publishes the exe that was just tested.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [windows, virtual-pad]
     runs-on: ubuntu-latest
     permissions:
       contents: write
