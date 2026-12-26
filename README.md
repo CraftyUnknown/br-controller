@@ -8,7 +8,7 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%2064--bit-0078D6)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
 
-[![Download](https://img.shields.io/badge/Download-latest%20build-FFC629?style=for-the-badge)](https://github.com/CraftyUnknown/br-controller/actions/workflows/build.yml)
+[![Download](https://img.shields.io/badge/Download-for%20Windows-FFC629?style=for-the-badge)](https://github.com/CraftyUnknown/br-controller/releases/latest/download/BRController.exe)
 [![Setup guide](https://img.shields.io/badge/Setup-guide-4FC38A?style=for-the-badge)](#setup-guide)
 [![Report a problem](https://img.shields.io/badge/Report-a%20problem-F2994A?style=for-the-badge)](https://github.com/CraftyUnknown/br-controller/issues/new)
 
@@ -43,10 +43,9 @@ moves the in-game handle to match your lever. Any controller that Windows sees a
 
 ### 1. Download and start
 
-1. Open the [latest builds](https://github.com/CraftyUnknown/br-controller/actions/workflows/build.yml) and
-   click the newest one with a green tick. You need to be signed in to GitHub.
-2. Under **Artifacts**, download **BRController-win-x64** and unzip it.
-3. Run `BRController.exe`. There is nothing to install. The exe is not signed, so Windows may show a warning.
+1. Download [BRController.exe](https://github.com/CraftyUnknown/br-controller/releases/latest/download/BRController.exe)
+   from the [latest release](https://github.com/CraftyUnknown/br-controller/releases/latest).
+2. Run it. There is nothing to install. The exe is not signed, so Windows may show a warning.
 
 ### 2. Set up the levers
 
@@ -189,6 +188,9 @@ dotnet publish src/BRController.App -c Release -r win-x64 -o publish/win-x64
 | [`src/BRController.Core`](src/BRController.Core) | Lever reading, handle movement, input and output |
 | [`src/BRController.App`](src/BRController.App) | The interface, built with [Avalonia](https://avaloniaui.net) |
 | [`tests/BRController.Tests`](tests/BRController.Tests) | Automated tests |
+
+**Publishing a release:** push a version tag, for example `git tag v0.2.0` and `git push origin v0.2.0`.
+GitHub Actions then tests the app and publishes the exe.
 
 ## Credits
 
