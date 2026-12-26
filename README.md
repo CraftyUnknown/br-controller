@@ -1,113 +1,198 @@
-# BR Controller
+<div align="center">
 
-A Windows app that lets you drive trains in the Roblox game **British Railway** with a USB train
-controller such as the SimWorkshop TSC-X or the Zuiki one-handle mascon. Any controller Windows sees as
-a joystick works.
+<h1>BR Controller</h1>
 
-![Drive page](docs/drive.png)
+**Drive trains in Roblox's British Railway with a real USB train controller.**
 
-## Quick start
+[![Build](https://github.com/CraftyUnknown/br-controller/actions/workflows/build.yml/badge.svg)](https://github.com/CraftyUnknown/br-controller/actions/workflows/build.yml)
+![Platform](https://img.shields.io/badge/platform-Windows%2064--bit-0078D6)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4)
 
-1. Run `BRController.exe`. Nothing needs installing.
-2. **Controller:** pick your device. Press **Find** next to each lever and move it, then hold the lever
-   in each position and press the matching **Set** button.
-3. **Buttons:** press **Learn** next to a function, then the button on your controller.
-4. **Train and output:** choose the train class you are driving.
-5. Press **Start**, switch to Roblox, and put the throttle in neutral once. The app applies full brake to
-   find out where the in-game handle is, then follows your lever.
+[![Download](https://img.shields.io/badge/Download-latest%20build-FFC629?style=for-the-badge)](https://github.com/CraftyUnknown/br-controller/actions/workflows/build.yml)
+[![Setup guide](https://img.shields.io/badge/Setup-guide-4FC38A?style=for-the-badge)](#setup-guide)
+[![Report a problem](https://img.shields.io/badge/Report-a%20problem-F2994A?style=for-the-badge)](https://github.com/CraftyUnknown/br-controller/issues/new)
 
-No controller at hand? Choose *Simulated controller* and the *Dry run* output, and use the Debug page.
+<img src="docs/drive.png" alt="Drive page showing your lever next to the estimated in-game handle" width="800">
 
-### TSC-X
+</div>
 
-The TSC-X is a joystick to Windows, with levers on the X, Y and Z axes and a key panel. Its button numbers
-are not published, so nothing is preset: use Find and Learn. The game has no reverser control, so a spare
-lever can be used for something else, for example the horns (Learn accepts a lever pushed to its end).
-Close the SimWorkshop Console while driving, so that it does not press keys as well.
+BR Controller reads a train controller such as the SimWorkshop TSC-X or the Zuiki one-handle mascon and
+moves the in-game handle to match your lever. Any controller that Windows sees as a joystick can be set up.
 
-## How the game is controlled
+> [!NOTE]
+> This is an early version. It has been tested with the built-in simulated controller, but not yet with a
+> real TSC-X or inside the game. [Reports](https://github.com/CraftyUnknown/br-controller/issues) are welcome.
 
-From the in-game settings pages:
+**Contents:** [Features](#features) · [Setup guide](#setup-guide) · [Controllers](#controllers) ·
+[Game controls](#game-controls) · [Trains](#trains) · [Troubleshooting](#troubleshooting) ·
+[How it works](#how-it-works) · [Building](#building-from-source)
+
+## Features
+
+| | |
+| --- | --- |
+| **Lever setup** | One combined lever, or separate throttle and brake levers, with calibration and dead zones |
+| **Button learning** | Press Learn, then the button on your controller |
+| **Train profiles** | Nine built in, and you can add your own |
+| **Two outputs** | Keyboard without any driver, or a virtual Xbox 360 pad |
+| **Roblox only** | By default, nothing is sent unless the Roblox window has focus |
+| **Debug page** | Live inputs, a log of every key press, and a test button for each function |
+| **Simulated controller** | Try everything without hardware |
+
+## Setup guide
+
+### 1. Download and start
+
+1. Open the [latest builds](https://github.com/CraftyUnknown/br-controller/actions/workflows/build.yml) and
+   click the newest one with a green tick. You need to be signed in to GitHub.
+2. Under **Artifacts**, download **BRController-win-x64** and unzip it.
+3. Run `BRController.exe`. There is nothing to install. The exe is not signed, so Windows may show a warning.
+
+### 2. Set up the levers
+
+<img src="docs/controller.png" alt="Controller page with device, lever and zone settings" width="700">
+
+1. On **Controller**, choose your device.
+2. Choose separate levers or one combined lever.
+3. Press **Find** next to each lever and move it through its full travel.
+4. Hold the lever in each position and press the matching **Set** button. Reversed levers need no extra setting.
+
+| Zone | Default | Meaning |
+| --- | --- | --- |
+| Dead zone at neutral | 8% | Lever travel that still counts as off |
+| Full service brake at | 90% | Where the brake reaches its strongest normal setting |
+| Emergency brake from | 97% | Past this point the emergency brake is held. Untick it to turn this off |
+
+### 3. Assign the buttons
+
+<img src="docs/buttons.png" alt="Buttons page listing each game function with its controller button and key" width="700">
+
+On **Buttons**, press **Learn** next to a function, then press the button on your controller. If you changed
+a key in the game, change it here too.
+
+### 4. Choose the train and output
+
+<img src="docs/train.png" alt="Train and output page" width="700">
+
+1. On **Train and output**, choose the class you are driving.
+2. Set **In-game handle** to match the game's own setting.
+3. Leave **Send as** on Keyboard, or pick another output:
+
+| Output | Needs | Notes |
+| --- | --- | --- |
+| Keyboard | Nothing | Default |
+| Virtual Xbox 360 pad | [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) | Functions without a pad button still use their key |
+| Dry run | Nothing | Sends nothing, for trying out settings |
+
+### 5. Drive
+
+1. Press **Start** and switch to Roblox.
+2. Put the throttle in neutral once. The app applies full brake to find out where the in-game handle is.
+3. When the app shows **Driving**, the handle follows your lever.
+
+## Controllers
+
+| Controller | Setup |
+| --- | --- |
+| Zuiki one-handle mascon | Lever and buttons are preset when you select it |
+| SimWorkshop TSC-X | Use Find and Learn, as its button numbers are not published |
+| Other joystick-type controllers | Use Find and Learn |
+
+**TSC-X tips**
+
+- Close the SimWorkshop Console while driving, so that it does not press keys as well.
+- The game has no reverser control. You can use a spare lever for something else, such as the horns: Learn
+  accepts a lever pushed to its end.
+
+## Game controls
+
+Default bindings from the game's settings pages:
 
 | Function | Key | Gamepad |
+| --- | :---: | :---: |
+| Throttle up | <kbd>W</kbd> | R2 |
+| Throttle down | <kbd>S</kbd> | R1 |
+| Apply brake | <kbd>A</kbd> | L2 |
+| Release brake | <kbd>D</kbd> | L1 |
+| AWS acknowledge | <kbd>Q</kbd> | B |
+| Emergency brake | <kbd>E</kbd> (hold) | R3 |
+| Doors, signal bell | <kbd>T</kbd> | X |
+| Pantograph | <kbd>P</kbd> | D-pad left |
+| Engine start/stop | <kbd>O</kbd> | D-pad right |
+| Battery | <kbd>9</kbd> | – |
+| Horn (high) | <kbd>H</kbd> | D-pad up |
+| Horn (low) | <kbd>B</kbd> | D-pad down |
+| Wipers | <kbd>Z</kbd> | – |
+| Sanders | <kbd>[</kbd> (the game shows `{`) | – |
+| Interact | <kbd>F</kbd> | X |
+| Map | <kbd>M</kbd> | – |
+
+## Trains
+
+| Profile | Power | Brake |
 | --- | --- | --- |
-| Throttle up | W | R2 |
-| Throttle down | S | R1 |
-| Apply brake | A | L2 |
-| Release brake | D | L1 |
-| AWS acknowledge | Q | B |
-| Emergency brake | E (hold) | R3 |
-| Open doors, close doors, signal bell | T | X |
-| Pantograph | P | D-pad left |
-| Engine start/stop | O | D-pad right |
-| Battery | 9 | none |
-| Horn high / low | H / B | D-pad up / down |
-| Wipers | Z | none |
-| Sanders | shown as `{`, sent as the `[` key | none |
-| Interact | F | X |
-| Map | M | none |
-
-If you changed a key in the game, change it on the Buttons page too.
-
-**The game has no analogue throttle.** It only accepts "handle up" and "handle down", so a lever position
-has to be turned into key presses:
-
-- **Notched handles** move one notch per tap.
-- **Stepless handles** move for as long as the key is held, about a second from end to end.
-- **One handle or two:** W/S can work both power and brake, or A/D can work the brake separately. The
-  *In-game handle* setting must match the game.
-
-The game does not report where its handle is, so the app keeps an estimate. Lag can make the two drift
-apart. Every move to full brake or full power corrects this, and so does **Re-sync handle**, which you can
-also put on a controller button.
-
-| Train profile | Power | Brake |
-| --- | --- | --- |
-| Class 180 / 80x | 4 notches | stepless |
-| Class 90 | 7 notches | stepless |
+| Class 90 | 7 notches | Stepless |
 | Class 142 / 150 / 153 | 7 notches | 3 notches |
 | Class 170 | 7 notches | 4 notches |
-| Class 220 / 221 | stepless | 6 notches |
-| Class 230 | 6 notches | stepless |
-| Class 231 / 745 / 755 / 756 | stepless | stepless |
+| Class 180 / 80x | 4 notches | Stepless |
+| Class 220 / 221 | Stepless | 6 notches |
+| Class 230 | 6 notches | Stepless |
+| Class 231 / 745 / 755 / 756 | Stepless | Stepless |
 | Class 321 | 4 notches | 3 notches |
-| Class 350 | 5 notches | stepless |
+| Class 350 | 5 notches | Stepless |
 
-Add other trains on the *Train and output* page.
+For any other train, press **Add train** and enter its notches.
 
-## Output
+## Troubleshooting
 
-- **Keyboard** (default) needs no driver. Keys are only sent while the Roblox window has focus.
-- **Virtual Xbox 360 pad** needs the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases).
-  Functions without a gamepad button still use their key.
+<img src="docs/debug.png" alt="Debug page with axes, buttons, output tests and event log" width="700">
 
-If a key does something else on a non-US keyboard, switch *Keys are matched* to *By key letter*. If
-Roblox reacts to the physical controller as well, hide it with
-[HidHide](https://github.com/nefarius/HidHide/releases) and allow `BRController.exe`.
+The **Debug** page shows what the controller sends and which keys the app presses.
 
-Settings are stored in `%AppData%\BRController\config.json`.
+| Problem | What to do |
+| --- | --- |
+| Controller is not listed | Plug it in and press **Scan again** |
+| Stuck on "Waiting for lever" | Move the throttle to neutral. If that does not help, repeat the Set steps |
+| Stuck on "Waiting for Roblox" | Click into the Roblox window |
+| Roblox does not react | If Roblox runs as administrator, start BR Controller as administrator too |
+| In-game handle does not match the lever | Move the lever to full brake, or press **Re-sync handle**. You can put this on a controller button |
+| It keeps drifting on a stepless train | Adjust **Key hold from zero to full**: raise it if the handle stops short, lower it if it goes too far |
+| Notches are skipped | Raise **Tap / pause** |
+| Wrong key on a non-US keyboard | Set **Keys are matched** to *By key letter* |
+| Roblox also reacts to the controller itself | Hide it with [HidHide](https://github.com/nefarius/HidHide/releases) and allow `BRController.exe` |
+| Start over with default settings | Close the app and delete `%AppData%\BRController\config.json` |
 
-## Debug page
+## How it works
 
-Live axes, buttons and D-pad, lever position against estimated in-game position, a log of every key press,
-and a test button for each function.
+The game has no analogue throttle. It only accepts "handle up" and "handle down", so the app turns each lever
+position into key presses:
 
-![Debug page](docs/debug.png)
+- **Notched handles** move one notch per tap.
+- **Stepless handles** move for as long as the key is held.
 
-## Building
+The game does not report where its handle is, so the app keeps an estimate, which lag can throw off. At full
+brake and full power the app pushes slightly past the end of travel, which makes the estimate exact again.
 
-Needs the .NET 10 SDK.
+## Building from source
+
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```
+git clone https://github.com/CraftyUnknown/br-controller.git
+cd br-controller
 dotnet test tests/BRController.Tests
 dotnet publish src/BRController.App -c Release -r win-x64 -o publish/win-x64
 ```
 
-`src/BRController.Core` holds the logic (lever reading, handle driving, input and output) and
-`src/BRController.App` the Avalonia interface. GitHub Actions builds the exe on every push.
+| Folder | Contents |
+| --- | --- |
+| [`src/BRController.Core`](src/BRController.Core) | Lever reading, handle movement, input and output |
+| [`src/BRController.App`](src/BRController.App) | The interface, built with [Avalonia](https://avaloniaui.net) |
+| [`tests/BRController.Tests`](tests/BRController.Tests) | Automated tests |
 
 ## Credits
 
-The control bindings, train notch counts, handle timings and Zuiki axis values come from
-[BRMascon](https://github.com/lmaodick1239/BRMascon). No code was copied from it. This project is not
-affiliated with British Railway, Roblox, SimWorkshop or Zuiki.
+The control bindings, notch counts, handle timings and Zuiki axis values come from
+[BRMascon](https://github.com/lmaodick1239/BRMascon). No code was copied from it.
+
+BR Controller is not affiliated with British Railway, Roblox, SimWorkshop or Zuiki.
