@@ -246,10 +246,17 @@
               </StackPanel>
             </Border>
             <Border Classes="panel">
-              <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+              <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
                 <TextBlock Classes="head" Text="Output"/>
                 <TextBlock Grid.Row="1" Text="Send as" VerticalAlignment="Center"/>
                 <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}"/>
+                <StackPanel Grid.Row="6" Grid.ColumnSpan="2" Spacing="8" IsVisible="{Binding IsGamepadOutput}">
+                  <TextBlock Text="{Binding DriverText}" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasDriverProblem}">
+                    <Button Classes="accent" Content="Get ViGEmBus" Command="{Binding GetDriver}"/>
+                    <Button Content="Check again" Command="{Binding CheckDriver}"/>
+                  </StackPanel>
+                </StackPanel>
                 <TextBlock Grid.Row="2" Text="In-game handle" VerticalAlignment="Center"/>
                 <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Handles}" SelectedItem="{Binding Handle}"/>
                 <TextBlock Grid.Row="3" Text="Keys are matched" VerticalAlignment="Center"/>
@@ -271,6 +278,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
               <TextBlock Classes="muted" Text="{Binding FocusText}"/>
               <TextBlock Classes="muted" Text="{Binding RateText}"/>
+              <Button Content="Copy report" Click="CopyReport" ToolTip.Tip="Copies the driver status and connected controllers"/>
             </StackPanel>
             <TextBlock Classes="title" Text="Debug"/>
           </DockPanel>

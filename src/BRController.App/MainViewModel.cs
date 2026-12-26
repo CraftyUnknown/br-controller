@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Media;
 using Avalonia.Threading;
 using BRController.Core;
@@ -75,6 +76,12 @@ public sealed class MainViewModel : Observable, IDisposable
 
         _save = new(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => SaveNow()) { IsEnabled = false };
         _refresh = new(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, (_, _) => Refresh());
+        CheckDriver = new(() =>
+        {
+            _driverProblem = IsGamepadOutput ? GamepadSink.FindDriverProblem() : null;
+            foreach (var p in new[] { nameof(IsGamepadOutput), nameof(DriverText), nameof(HasDriverProblem) }) Raise(p);
+        });
+        CheckDriver.Execute(null);
         RefreshDevices();
         Engine.Launch();
         _refresh.Start();
@@ -164,6 +171,7 @@ public sealed class MainViewModel : Observable, IDisposable
             else learn(_learnFrom, now);
         }
         foreach (var p in LiveProperties) Raise(p);
+        ScanInBackground();
         if (_snap.Input is { } s)
         {
             for (var i = 0; i < AxisMeters.Count; i++) AxisMeters[i].Show(s.Axes[i]);
@@ -205,21 +213,42 @@ public sealed class MainViewModel : Observable, IDisposable
         }
     }
 
-    private void RefreshDevices()
+    private bool _scanning;
+    private DateTime _nextScan;
+
+    /// <summary>Notices controllers that are plugged in while none is connected.</summary>
+    private async void ScanInBackground()
     {
-        _loading = true;
+        if (_scanning || _snap.Status != EngineStatus.NoDevice || DateTime.UtcNow < _nextScan) return;
+        _scanning = true;
         try
         {
-            var found = _provider.List();
-            Devices.Clear();
-            foreach (var d in found) Devices.Add(d);
+            var found = await Task.Run(_provider.List);
+            if (!found.SequenceEqual(Devices.Where(d => d.Id != SimulatedDevice.DeviceInfo.Id))) ShowDevices(found);
         }
+        catch (Exception) { /* Scan again reports the reason */ }
+        _nextScan = DateTime.UtcNow.AddSeconds(2);
+        _scanning = false;
+    }
+
+    private void RefreshDevices()
+    {
+        IReadOnlyList<DeviceInfo> found = [];
+        try { found = _provider.List(); }
         catch (Exception e) { Message = $"Controllers could not be listed: {e.Message}"; }
+        ShowDevices(found);
+    }
+
+    private void ShowDevices(IReadOnlyList<DeviceInfo> found)
+    {
+        _loading = true;
+        Devices.Clear();
+        foreach (var d in found) Devices.Add(d);
         if (Devices.All(d => d.Id != SimulatedDevice.DeviceInfo.Id)) Devices.Add(SimulatedDevice.DeviceInfo);
         _loading = false;
 
         // First run: take the only real controller. The virtual pad this app creates is not a candidate.
-        var real = Devices.Where(d => d.Id != SimulatedDevice.DeviceInfo.Id && !d.IsVirtualXboxPad).ToList();
+        var real = Devices.Where(d => d.Id != SimulatedDevice.DeviceInfo.Id && d.IsGameController && !d.IsVirtualXboxPad).ToList();
         if (_config.DeviceId == "" && real.Count == 1) Device = real[0];
         Raise(nameof(Device));
     }
@@ -352,7 +381,15 @@ public sealed class MainViewModel : Observable, IDisposable
 
     public IReadOnlyList<Choice<OutputMode>> Outputs { get; } =
         [new(OutputMode.Keyboard, "Keyboard (no driver needed)"), new(OutputMode.Gamepad, "Virtual Xbox 360 pad (needs ViGEmBus)"), new(OutputMode.DryRun, "Dry run (send nothing)")];
-    public Choice<OutputMode>? Output { get => Outputs.First(o => o.Value == _config.Output); set { if (value is not null) { _config.Output = value.Value; Changed(); } } }
+    public Choice<OutputMode>? Output { get => Outputs.First(o => o.Value == _config.Output); set { if (value is not null) { _config.Output = value.Value; Changed(); CheckDriver.Execute(null); } } }
+
+    public bool IsGamepadOutput => _config.Output == OutputMode.Gamepad;
+    private string? _driverProblem;
+    public string DriverText => _driverProblem ?? "The ViGEmBus driver is ready.";
+    public bool HasDriverProblem => _driverProblem is not null;
+    public Command CheckDriver { get; }
+    public Command GetDriver { get; } = new(() =>
+        Process.Start(new ProcessStartInfo("https://github.com/nefarius/ViGEmBus/releases/latest") { UseShellExecute = true }));
 
     public IReadOnlyList<Choice<KeyMode>> KeyModes { get; } =
         [new(KeyMode.ScanCode, "By key position (US layout)"), new(KeyMode.VirtualKey, "By key letter")];
@@ -368,6 +405,7 @@ public sealed class MainViewModel : Observable, IDisposable
     public IReadOnlyList<ButtonLight> ButtonLights { get; }
     public bool IsSimulated => _config.DeviceId == SimulatedDevice.DeviceInfo.Id;
     public Command ClearLog { get; }
+    public string DiagnosticsText() => Diagnostics.Report(_provider);
     private string _logText = "";
     public string LogText { get => _logText; private set => Set(ref _logText, value); }
 

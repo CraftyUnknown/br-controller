@@ -33,6 +33,24 @@ public partial class WindowsTests
         Assert.False(RobloxWindow.HasFocus());
     }
 
+    /// <summary>Presses go out through the driver and come back in as a connected controller.</summary>
+    [Fact]
+    public void Virtual_pad_is_listed_and_its_presses_arrive()
+    {
+        if (Environment.GetEnvironmentVariable("EXPECT_VIGEMBUS") is null) return;
+        Assert.Null(GamepadSink.FindDriverProblem());
+        using var sink = new GamepadSink();
+        using var provider = new DirectInputProvider();
+        DeviceInfo? pad = null;
+        Assert.True(SpinWait.SpinUntil(() => (pad = provider.List().FirstOrDefault(d => d.IsVirtualXboxPad)) is not null, 10000));
+        using var device = provider.Open(pad!.Id);
+        var c = new AppConfig();
+        sink.Apply(new HashSet<GameAction> { GameAction.AwsAcknowledge }, c); // B, button 2
+        Assert.True(SpinWait.SpinUntil(() => device.Poll().Buttons[1], 3000));
+        sink.Apply(new HashSet<GameAction>(), c);
+        Assert.True(SpinWait.SpinUntil(() => !device.Poll().Buttons[1], 3000));
+    }
+
     [Fact]
     public void Every_default_key_can_be_sent() =>
         Assert.All(GameControls.All, c => Assert.True(Keys.All.ContainsKey(c.Key)));

@@ -8,11 +8,11 @@ public sealed record InputState(double[] Axes, bool[] Buttons, int Hat)
     public double Axis(int index) => index >= 0 && index < Axes.Length ? Axes[index] : 0.5;
 }
 
-public sealed record DeviceInfo(string Id, string Name, int VendorId, int ProductId)
+public sealed record DeviceInfo(string Id, string Name, int VendorId, int ProductId, bool IsGameController = true)
 {
     public bool IsVirtualXboxPad => VendorId == 0x045E && ProductId == 0x028E;
     public string UsbId => $"{VendorId:X4}:{ProductId:X4}";
-    public override string ToString() => VendorId == 0 ? Name : $"{Name}  ({UsbId})";
+    public override string ToString() => VendorId == 0 ? Name : $"{Name}  ({UsbId}){(IsGameController ? "" : "  - other device")}";
 }
 
 public interface IInputDevice : IDisposable

@@ -38,6 +38,27 @@ jobs:
           if ($app.MainWindowTitle -ne 'BR Controller') { throw "No main window (title '$($app.MainWindowTitle)')" }
           $app.CloseMainWindow() | Out-Null
           if (-not $app.WaitForExit(10000)) { throw 'The app did not close' }
+      - name: Check the driver messages and the virtual pad with the real driver
+        shell: pwsh
+        run: |
+          function Check($name) {
+            $p = Start-Process publish/win-x64/BRController.exe -ArgumentList '--check', "$name.txt" -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "Check failed with code $($p.ExitCode)" }
+            $text = Get-Content "$name.txt" -Raw
+            Write-Host "--- $name`n$text"
+            $text
+          }
+          if ((Check 'without-driver') -notmatch 'driver was not found') { throw 'Missing driver was not recognised' }
+          $url = 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe'
+          Invoke-WebRequest $url -OutFile vigembus.exe
+          $setup = Start-Process ./vigembus.exe -ArgumentList '/quiet', '/norestart' -PassThru -Wait
+          Write-Host "Driver setup exit code: $($setup.ExitCode)"
+          Start-Sleep 5
+          if ((Check 'with-driver') -notmatch 'driver: ready') { throw 'Installed driver was not recognised' }
+      - name: Test the virtual pad
+        env:
+          EXPECT_VIGEMBUS: 1
+        run: dotnet test tests/BRController.Tests -c Release --filter Virtual_pad
       - uses: actions/upload-artifact@v4
         with:
           name: BRController-win-x64

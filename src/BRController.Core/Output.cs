@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Nefarius.ViGEm.Client;
+using Nefarius.ViGEm.Client.Exceptions;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
 
@@ -126,14 +127,41 @@ public sealed class GamepadSink : IOutputSink
 
     public GamepadSink()
     {
-        try { _client = new(); }
-        catch (Exception e)
-        {
-            throw new InvalidOperationException("Gamepad output needs the ViGEmBus driver. Install it, or switch the output to Keyboard.", e);
-        }
+        var (client, problem) = Connect();
+        _client = client ?? throw new InvalidOperationException(problem);
         _pad = _client.CreateXbox360Controller();
         _pad.AutoSubmitReport = false;
         _pad.Connect();
+    }
+
+    /// <summary>Returns null when the driver can be used, otherwise what is wrong and what to do.</summary>
+    public static string? FindDriverProblem()
+    {
+        if (!OperatingSystem.IsWindows()) return "The virtual pad only works on Windows.";
+        var (client, problem) = Connect();
+        client?.Dispose();
+        return problem;
+    }
+
+    private static (ViGEmClient? Client, string? Problem) Connect()
+    {
+        try { return (new ViGEmClient(), null); }
+        catch (VigemBusNotFoundException)
+        {
+            return (null, "The ViGEmBus driver was not found. Install it, restart the PC if it is still not found, or switch the output to Keyboard.");
+        }
+        catch (VigemBusVersionMismatchException)
+        {
+            return (null, "The installed ViGEmBus driver is a different version than this app needs. Install the current one, or switch the output to Keyboard.");
+        }
+        catch (VigemBusAccessFailedException)
+        {
+            return (null, "ViGEmBus is installed, but Windows refused access to it. Restart the PC and try again, or switch the output to Keyboard.");
+        }
+        catch (Exception e)
+        {
+            return (null, $"ViGEmBus could not be used ({e.GetType().Name}: {e.Message}). Switch the output to Keyboard to drive without it.");
+        }
     }
 
     public void Apply(IReadOnlySet<GameAction> held, AppConfig config)
