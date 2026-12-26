@@ -129,9 +129,29 @@ public sealed class GamepadSink : IOutputSink
     {
         var (client, problem) = Connect();
         _client = client ?? throw new InvalidOperationException(problem);
-        _pad = _client.CreateXbox360Controller();
-        _pad.AutoSubmitReport = false;
-        _pad.Connect();
+        try { _pad = PlugIn(_client); }
+        catch { _client.Dispose(); throw; }
+    }
+
+    // The first pad after installing the driver can fail while Windows is still setting the device up.
+    private static IXbox360Controller PlugIn(ViGEmClient client)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var pad = client.CreateXbox360Controller();
+            pad.AutoSubmitReport = false;
+            try
+            {
+                pad.Connect();
+                return pad;
+            }
+            catch (Exception) when (attempt < 4) { Thread.Sleep(1000); }
+            catch (Exception e)
+            {
+                throw new InvalidOperationException("ViGEmBus is installed, but Windows could not add the virtual Xbox pad. "
+                    + "Restart the PC and try again, or switch the output to Keyboard.", e);
+            }
+        }
     }
 
     /// <summary>Returns null when the driver can be used, otherwise what is wrong and what to do.</summary>
