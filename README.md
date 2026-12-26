@@ -189,8 +189,9 @@ dotnet publish src/BRController.App -c Release -r win-x64 -o publish/win-x64
 | [`src/BRController.App`](src/BRController.App) | The interface, built with [Avalonia](https://avaloniaui.net) |
 | [`tests/BRController.Tests`](tests/BRController.Tests) | Automated tests |
 
-**Publishing a release:** push a version tag, for example `git tag v0.2.0` and `git push origin v0.2.0`.
-GitHub Actions then tests the app and publishes the exe.
+**Publishing a release:** [create a release](https://github.com/CraftyUnknown/br-controller/releases/new) with a
+new tag such as `v0.2.0`, or push the tag with git. GitHub Actions then tests the app and adds
+`BRController.exe` to the release after a few minutes.
 
 ## Credits
 

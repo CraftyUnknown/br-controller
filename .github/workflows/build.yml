@@ -58,9 +58,13 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" BRController.exe
-          --repo "$GITHUB_REPOSITORY"
-          --title "BR Controller $GITHUB_REF_NAME"
-          --generate-notes
-          --notes "Download **BRController.exe** below and run it on 64-bit Windows. Nothing needs installing. The [setup guide](https://github.com/$GITHUB_REPOSITORY#setup-guide) explains the rest. The exe is not signed, so Windows may show a warning."
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A release made on the website exists already and only needs the exe.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" BRController.exe --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" BRController.exe --verify-tag --generate-notes \
+              --title "BR Controller $GITHUB_REF_NAME" \
+              --notes "Download **BRController.exe** below and run it on 64-bit Windows. The [setup guide](https://github.com/$GITHUB_REPOSITORY#setup-guide) explains the rest."
+          fi
