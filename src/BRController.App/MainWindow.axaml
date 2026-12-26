@@ -1,0 +1,349 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BRController.App" x:Class="BRController.App.MainWindow" x:DataType="vm:MainViewModel"
+        Title="BR Controller" Icon="/icon.ico" Width="1080" Height="740" MinWidth="960" MinHeight="600">
+  <Window.Styles>
+    <Style Selector="ProgressBar"><Setter Property="MinWidth" Value="0"/><Setter Property="Background" Value="#26333F"/><Setter Property="CornerRadius" Value="4"/></Style>
+    <Style Selector="ProgressBar.power"><Setter Property="Foreground" Value="{StaticResource PowerInk}"/></Style>
+    <Style Selector="ProgressBar.brake"><Setter Property="Foreground" Value="{StaticResource BrakeInk}"/></Style>
+    <Style Selector="Border.row"><Setter Property="Padding" Value="10,5"/><Setter Property="CornerRadius" Value="6"/></Style>
+    <Style Selector="Border.row.active"><Setter Property="Background" Value="#3A3418"/></Style>
+    <Style Selector="ToggleButton.light"><Setter Property="Width" Value="38"/><Setter Property="Height" Value="30"/><Setter Property="Margin" Value="0,0,6,6"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="ToggleButton.light:checked /template/ ContentPresenter"><Setter Property="Foreground" Value="#1B1500"/></Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="210,*">
+    <!-- Sidebar -->
+    <Border Background="#131C24" Padding="14,18">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="BR Controller" FontSize="18" FontWeight="Bold" Margin="8,0,0,18"/>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="6,0">
+            <Ellipse Width="10" Height="10" Fill="{Binding StatusBrush}"/>
+            <TextBlock Text="{Binding StatusTitle}" FontWeight="SemiBold"/>
+          </StackPanel>
+          <Button Classes="accent" Content="{Binding RunLabel}" Command="{Binding ToggleRun}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="38"/>
+        </StackPanel>
+        <ListBox Classes="nav" SelectedIndex="{Binding Page}">
+          <ListBoxItem Content="Drive"/>
+          <ListBoxItem Content="Controller"/>
+          <ListBoxItem Content="Buttons"/>
+          <ListBoxItem Content="Train and output"/>
+          <ListBoxItem Content="Debug"/>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="1">
+      <!-- Notices -->
+      <Border DockPanel.Dock="Top" Background="#3A3418" Padding="22,10" IsVisible="{Binding IsLearning}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelLearn}"/>
+          <TextBlock Text="{Binding LearnText}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+        </DockPanel>
+      </Border>
+      <Border DockPanel.Dock="Top" Background="#2A3742" Padding="22,10" IsVisible="{Binding HasMessage}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+      </Border>
+
+      <Panel Margin="22,20,22,18">
+        <!-- Drive -->
+        <ScrollViewer IsVisible="{Binding IsDrive}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="title" Text="{Binding StatusTitle}" Foreground="{Binding StatusBrush}"/>
+              <TextBlock Classes="muted" Text="{Binding StatusHint}"/>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,14,*">
+              <Border Classes="panel">
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="head" Text="Your lever"/>
+                  <TextBlock Text="{Binding LeverText}" Foreground="{Binding LeverBrush}" FontSize="64" FontWeight="Bold"/>
+                  <TextBlock Classes="muted" Text="Power"/>
+                  <ProgressBar Classes="power" Value="{Binding PowerPercent}" Height="10"/>
+                  <TextBlock Classes="muted" Text="Brake"/>
+                  <ProgressBar Classes="brake" Value="{Binding BrakePercent}" Height="10"/>
+                </StackPanel>
+              </Border>
+              <Border Classes="panel" Grid.Column="2">
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="head" Text="In-game handle (estimated)"/>
+                  <TextBlock Text="{Binding HandleText}" Foreground="{Binding HandleBrush}" FontSize="64" FontWeight="Bold"/>
+                  <TextBlock Classes="muted" Text="Power"/>
+                  <ProgressBar Classes="power" Value="{Binding HandlePowerPercent}" Height="10"/>
+                  <TextBlock Classes="muted" Text="Brake"/>
+                  <ProgressBar Classes="brake" Value="{Binding HandleBrakePercent}" Height="10"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Classes="panel">
+              <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto" >
+                <TextBlock Classes="muted" Text="Sending" Margin="0,5"/>
+                <TextBlock Grid.Column="1" Text="{Binding HeldText}" Margin="0,5" TextWrapping="Wrap"/>
+                <TextBlock Grid.Row="1" Classes="muted" Text="Train" Margin="0,5"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TrainText}" Margin="0,5"/>
+                <TextBlock Grid.Row="2" Classes="muted" Text="Controller" Margin="0,5"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ConnectionText}" Margin="0,5"/>
+                <Button Grid.Column="2" Grid.RowSpan="3" VerticalAlignment="Center" Content="Re-sync handle" Command="{Binding Sync}"
+                        ToolTip.Tip="Applies full brake in the game, then follows your lever again"/>
+              </Grid>
+            </Border>
+            <TextBlock Classes="muted" Text="If the two positions stop matching the cab, move your lever to full brake or re-sync."/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Controller -->
+        <ScrollViewer IsVisible="{Binding IsController}">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="title" Text="Controller"/>
+            <Border Classes="panel">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="head" Text="Device"/>
+                <Grid ColumnDefinitions="*,10,Auto">
+                  <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" PlaceholderText="Choose a controller"/>
+                  <Button Grid.Column="2" Content="Scan again" Command="{Binding Rescan}"/>
+                </Grid>
+                <TextBlock Classes="muted" Text="{Binding ConnectionText}"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="head" Text="Levers"/>
+                <StackPanel Orientation="Horizontal" Spacing="20">
+                  <RadioButton GroupName="layout" Content="Throttle and brake on separate levers" IsChecked="{Binding IsSeparateLayout}"/>
+                  <RadioButton GroupName="layout" Content="One combined lever" IsChecked="{Binding IsCombinedLayout}"/>
+                </StackPanel>
+                <StackPanel Spacing="12" IsVisible="{Binding IsSeparateLayout}">
+                  <Grid ColumnDefinitions="80,120,10,Auto,14,*" RowDefinitions="Auto,8,Auto">
+                    <TextBlock Text="Throttle" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding AxisNames}" SelectedIndex="{Binding ThrottleAxis}"/>
+                    <Button Grid.Column="3" Content="Find" Command="{Binding FindThrottleAxis}"/>
+                    <ProgressBar Grid.Column="5" Classes="power" Value="{Binding ThrottleValue}" Height="10"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="5" Orientation="Horizontal" Spacing="8">
+                      <Button Content="Set off" Command="{Binding SetThrottleZero}"/>
+                      <Button Content="Set full power" Command="{Binding SetThrottleFull}"/>
+                      <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding ThrottleCalibration}"/>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="80,120,10,Auto,14,*" RowDefinitions="Auto,8,Auto">
+                    <TextBlock Text="Brake" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding AxisNames}" SelectedIndex="{Binding BrakeAxis}"/>
+                    <Button Grid.Column="3" Content="Find" Command="{Binding FindBrakeAxis}"/>
+                    <ProgressBar Grid.Column="5" Classes="brake" Value="{Binding BrakeValue}" Height="10"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="5" Orientation="Horizontal" Spacing="8">
+                      <Button Content="Set released" Command="{Binding SetBrakeZero}"/>
+                      <Button Content="Set far end" Command="{Binding SetBrakeFull}"/>
+                      <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding BrakeCalibration}"/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+                <Grid IsVisible="{Binding IsCombinedLayout}" ColumnDefinitions="80,120,10,Auto,14,*" RowDefinitions="Auto,8,Auto">
+                  <TextBlock Text="Lever" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding AxisNames}" SelectedIndex="{Binding CombinedAxis}"/>
+                  <Button Grid.Column="3" Content="Find" Command="{Binding FindCombinedAxis}"/>
+                  <ProgressBar Grid.Column="5" Value="{Binding CombinedValue}" Height="10"/>
+                  <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="5" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Set brake end" Command="{Binding SetBrakeEnd}"/>
+                    <Button Content="Set neutral" Command="{Binding SetNeutral}"/>
+                    <Button Content="Set power end" Command="{Binding SetPowerEnd}"/>
+                    <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding CombinedCalibration}"/>
+                  </StackPanel>
+                </Grid>
+                <TextBlock Classes="muted" Text="Hold the lever in each position and press the matching button. Reversed levers need no extra setting."/>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="head" Text="Lever zones (% of travel)"/>
+                <Grid ColumnDefinitions="*,14,*,14,*" RowDefinitions="Auto,4,Auto">
+                  <TextBlock Classes="muted" Text="Dead zone at neutral"/>
+                  <NumericUpDown Grid.Row="2" Value="{Binding Deadzone}" Minimum="0" Maximum="40" Increment="1" FormatString="0.#"/>
+                  <TextBlock Classes="muted" Grid.Column="2" Text="Full service brake at"/>
+                  <NumericUpDown Grid.Row="2" Grid.Column="2" Value="{Binding FullServiceAt}" Minimum="50" Maximum="100" Increment="1" FormatString="0.#"/>
+                  <CheckBox Grid.Column="4" Content="Emergency brake from" IsChecked="{Binding EmergencyOnLever}" MinHeight="0" Padding="6,0" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="4" Value="{Binding EmergencyAt}" IsEnabled="{Binding EmergencyOnLever}" Minimum="50" Maximum="100" Increment="1" FormatString="0.#"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Buttons -->
+        <DockPanel IsVisible="{Binding IsButtons}">
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Reset keys to game defaults" Command="{Binding ResetOutputs}"/>
+              <TextBlock Classes="title" Text="Buttons"/>
+            </DockPanel>
+            <TextBlock Classes="muted" Text="Press Learn, then the button on your controller. Keys and pad buttons must match the game's own controls menu."/>
+          </StackPanel>
+          <Border Classes="panel" Padding="10,12">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="170,*,80,40,110,130" ColumnSpacing="8" Margin="10,0,24,6">
+                <TextBlock Classes="muted" Text="In the game"/>
+                <TextBlock Grid.Column="1" Classes="muted" Text="On your controller"/>
+                <TextBlock Grid.Column="4" Classes="muted" Text="Key"/>
+                <TextBlock Grid.Column="5" Classes="muted" Text="Xbox pad"/>
+              </Grid>
+              <Border DockPanel.Dock="Bottom" Classes="row" Margin="0,6,14,0">
+                <Grid ColumnDefinitions="170,*,80,40,110,130" ColumnSpacing="8">
+                  <TextBlock Text="Re-sync handle" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding SyncText}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="2" Content="Learn" Command="{Binding LearnSync}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  <Button Grid.Column="3" Content="✕" ToolTip.Tip="Clear" Command="{Binding ClearSync}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Grid.ColumnSpan="2" Classes="muted" Text="Handled by this app" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding ActionRows}" Margin="0,0,14,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ActionRow">
+                      <Border Classes="row" Classes.active="{Binding IsActive}">
+                        <Grid ColumnDefinitions="170,*,80,40,110,130" ColumnSpacing="8">
+                          <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="1" Text="{Binding InputText}" VerticalAlignment="Center"/>
+                          <Button Grid.Column="2" Content="Learn" IsVisible="{Binding CanBind}" Command="{Binding Learn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                          <Button Grid.Column="3" Content="✕" ToolTip.Tip="Clear" IsVisible="{Binding CanBind}" Command="{Binding Clear}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                          <ComboBox Grid.Column="4" ItemsSource="{Binding KeyNames}" SelectedItem="{Binding Key}"/>
+                          <ComboBox Grid.Column="5" ItemsSource="{Binding PadNames}" SelectedItem="{Binding Pad}"/>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+
+        <!-- Train and output -->
+        <ScrollViewer IsVisible="{Binding IsGame}">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="title" Text="Train and output"/>
+            <Border Classes="panel">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="head" Text="Train"/>
+                <Grid ColumnDefinitions="*,10,Auto,10,Auto">
+                  <ComboBox ItemsSource="{Binding TrainNames}" SelectedItem="{Binding SelectedTrain}"/>
+                  <Button Grid.Column="2" Content="Add train" Command="{Binding AddTrain}"/>
+                  <Button Grid.Column="4" Content="Remove" Command="{Binding RemoveTrain}"/>
+                </Grid>
+                <Grid ColumnDefinitions="90,*,14,130,14,*" RowDefinitions="Auto,Auto,8,Auto,8,Auto">
+                  <TextBlock Grid.Column="1" Classes="muted" Text="Notches / positions"/>
+                  <TextBlock Grid.Column="5" Classes="muted" Text="Key hold from zero to full (ms)"/>
+                  <TextBlock Grid.Row="1" Text="Power" VerticalAlignment="Center"/>
+                  <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding PowerSteps}" Minimum="1" Maximum="20" FormatString="0"/>
+                  <CheckBox Grid.Row="1" Grid.Column="3" Content="Notched" IsChecked="{Binding PowerNotched}"/>
+                  <NumericUpDown Grid.Row="1" Grid.Column="5" Value="{Binding PowerTravelMs}" IsEnabled="{Binding PowerStepless}" Minimum="100" Maximum="10000" Increment="10" FormatString="0"/>
+                  <TextBlock Grid.Row="3" Text="Brake" VerticalAlignment="Center"/>
+                  <NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding BrakeSteps}" Minimum="1" Maximum="20" FormatString="0"/>
+                  <CheckBox Grid.Row="3" Grid.Column="3" Content="Notched" IsChecked="{Binding BrakeNotched}"/>
+                  <NumericUpDown Grid.Row="3" Grid.Column="5" Value="{Binding BrakeTravelMs}" IsEnabled="{Binding BrakeStepless}" Minimum="100" Maximum="10000" Increment="10" FormatString="0"/>
+                  <TextBlock Grid.Row="5" Text="Name" VerticalAlignment="Center"/>
+                  <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding TrainName, UpdateSourceTrigger=LostFocus}"/>
+                </Grid>
+                <TextBlock Classes="muted" Text="If a stepless handle stops short of neutral, raise its time; if it goes past, lower it."/>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel">
+              <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+                <TextBlock Classes="head" Text="Output"/>
+                <TextBlock Grid.Row="1" Text="Send as" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}"/>
+                <TextBlock Grid.Row="2" Text="In-game handle" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Handles}" SelectedItem="{Binding Handle}"/>
+                <TextBlock Grid.Row="3" Text="Keys are matched" VerticalAlignment="Center"/>
+                <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding KeyModes}" SelectedItem="{Binding KeyMatching}"/>
+                <TextBlock Grid.Row="4" Text="Tap / pause (ms)" VerticalAlignment="Center"/>
+                <Grid Grid.Row="4" Grid.Column="1" ColumnDefinitions="*,10,*">
+                  <NumericUpDown Value="{Binding TapMs}" Minimum="10" Maximum="500" Increment="5" FormatString="0"/>
+                  <NumericUpDown Grid.Column="2" Value="{Binding GapMs}" Minimum="10" Maximum="500" Increment="5" FormatString="0"/>
+                </Grid>
+                <CheckBox Grid.Row="5" Grid.ColumnSpan="2" Content="Only send while the Roblox window has focus" IsChecked="{Binding OnlyWhenRobloxFocused}"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Debug -->
+        <DockPanel IsVisible="{Binding IsDebug}">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+              <TextBlock Classes="muted" Text="{Binding FocusText}"/>
+              <TextBlock Classes="muted" Text="{Binding RateText}"/>
+            </StackPanel>
+            <TextBlock Classes="title" Text="Debug"/>
+          </DockPanel>
+          <Grid ColumnDefinitions="*,14,*" RowDefinitions="Auto,14,*">
+            <Border Classes="panel">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="head" Text="Axes"/>
+                <TextBlock Classes="muted" Text="Drag to move the simulated controller." IsVisible="{Binding IsSimulated}"/>
+                <ItemsControl ItemsSource="{Binding AxisMeters}" IsEnabled="{Binding IsSimulated}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:AxisMeter">
+                      <Grid ColumnDefinitions="60,*,130" Height="32">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Value}" VerticalAlignment="Center" Margin="0,-8,0,0" Height="40"/>
+                        <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Text}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel" Grid.Column="2">
+              <StackPanel Spacing="8">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding HatText}"/>
+                  <TextBlock Classes="head" Text="Buttons"/>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding ButtonLights}" IsHitTestVisible="{Binding IsSimulated}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ButtonLight">
+                      <ToggleButton Classes="light" Content="{Binding Number}" IsChecked="{Binding IsDown}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid ColumnDefinitions="Auto,14,Auto,30,Auto,14,Auto" >
+                  <TextBlock Classes="muted" Text="Lever" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding LeverText}" Foreground="{Binding LeverBrush}" FontSize="22" FontWeight="Bold"/>
+                  <TextBlock Grid.Column="4" Classes="muted" Text="In-game (est.)" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="6" Text="{Binding HandleText}" Foreground="{Binding HandleBrush}" FontSize="22" FontWeight="Bold"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel" Grid.Row="2">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="head" Text="Test an output"/>
+                <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,4,0,10" Text="Press Start first. Each test waits 3 seconds so you can click into Roblox. Re-sync after testing the throttle or brake."/>
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding ActionRows}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:ActionRow">
+                        <Button Margin="0,0,6,6" Content="{Binding Title}" Command="{Binding Test}"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+            <Border Classes="panel" Grid.Row="2" Grid.Column="2">
+              <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                  <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearLog}"/>
+                  <TextBlock Classes="head" Text="Event log" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                  <SelectableTextBlock FontFamily="{StaticResource Mono}" FontSize="12" LineHeight="18" Text="{Binding LogText}"/>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </DockPanel>
+      </Panel>
+    </DockPanel>
+  </Grid>
+</Window>

@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tests/BRController.Tests -c Release
+      - name: Publish
+        run: dotnet publish src/BRController.App -c Release -r win-x64 -o publish/win-x64
+      - name: Start the app and check its window
+        shell: pwsh
+        run: |
+          $app = Start-Process publish/win-x64/BRController.exe -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          if ($app.HasExited) { throw "The app exited with code $($app.ExitCode)" }
+          if ($app.MainWindowTitle -ne 'BR Controller') { throw "No main window (title '$($app.MainWindowTitle)')" }
+          $app.CloseMainWindow() | Out-Null
+          if (-not $app.WaitForExit(10000)) { throw 'The app did not close' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BRController-win-x64
+          path: publish/win-x64/BRController.exe
+          if-no-files-found: error
