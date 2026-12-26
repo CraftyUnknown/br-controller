@@ -68,7 +68,7 @@ public sealed class ControllerEngine : IDisposable
     {
         OutputMode.DryRun => new DryRunSink(),
         _ when !OperatingSystem.IsWindows() => throw new InvalidOperationException("Sending input only works on Windows. Use the dry run output here."),
-        OutputMode.Gamepad => new GamepadSink(),
+        OutputMode.Gamepad => VirtualPad.Create(),
         _ => new KeyboardSink(),
     };
 

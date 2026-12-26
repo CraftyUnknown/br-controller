@@ -44,10 +44,36 @@ jobs:
           path: publish/win-x64/BRController.exe
           if-no-files-found: error
 
+  # Desktop Windows, because Windows Server has no driver for Xbox pads.
+  virtual-pad:
+    needs: windows
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRController-win-x64
+      - name: Check the exe without and with the ViGEmBus driver
+        shell: pwsh
+        run: |
+          function Check($name) {
+            $p = Start-Process ./BRController.exe -ArgumentList '--check', "$name.txt" -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "Check failed with code $($p.ExitCode)" }
+            $text = Get-Content "$name.txt" -Raw
+            Write-Host "--- $name`n$text"
+            $text
+          }
+          if ((Check 'without-driver') -notmatch 'driver was not found') { throw 'The missing driver was not reported' }
+          Invoke-WebRequest https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe -OutFile vigembus.exe
+          $setup = Start-Process ./vigembus.exe -ArgumentList '/quiet', '/norestart' -PassThru -Wait
+          Write-Host "Driver setup exit code: $($setup.ExitCode)"
+          Start-Sleep 5
+          if ((Check 'with-driver') -notmatch 'Virtual pad: works') { throw 'The virtual pad does not work' }
+
   # Pushing a tag such as v0.2.0 publishes the exe that was just tested.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [windows, virtual-pad]
     runs-on: ubuntu-latest
     permissions:
       contents: write

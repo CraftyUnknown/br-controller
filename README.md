@@ -150,7 +150,10 @@ The **Debug** page shows what the controller sends and which keys the app presse
 
 | Problem | What to do |
 | --- | --- |
-| Controller is not listed | Plug it in and press **Scan again** |
+| Controller is not listed | Plug it in directly rather than through a hub, and check that it appears in Windows under `joy.cpl`. New controllers show up within a few seconds |
+| Several entries for one controller | Pick the one whose axes move on the Debug page. Entries marked *other device* are not game controllers to Windows |
+| "ViGEmBus driver was not found" | Only the virtual pad needs it. Press **Get ViGEmBus**, run the setup, then **Check again**. Restart the PC if it is still not found. Or set **Send as** to Keyboard, which needs no driver |
+| "Could not add the virtual Xbox pad" | Restart the PC. Windows Server has no driver for Xbox pads, so use Keyboard there |
 | Stuck on "Waiting for lever" | Move the throttle to neutral. If that does not help, repeat the Set steps |
 | Stuck on "Waiting for Roblox" | Click into the Roblox window |
 | Roblox does not react | If Roblox runs as administrator, start BR Controller as administrator too |
@@ -159,6 +162,7 @@ The **Debug** page shows what the controller sends and which keys the app presse
 | Notches are skipped | Raise **Tap / pause** |
 | Wrong key on a non-US keyboard | Set **Keys are matched** to *By key letter* |
 | Roblox also reacts to the controller itself | Hide it with [HidHide](https://github.com/nefarius/HidHide/releases) and allow `BRController.exe` |
+| Something else | Press **Copy report** on the Debug page and paste it into a [problem report](https://github.com/CraftyUnknown/br-controller/issues/new) |
 | Start over with default settings | Close the app and delete `%AppData%\BRController\config.json` |
 
 ## How it works

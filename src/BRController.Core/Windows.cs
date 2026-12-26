@@ -10,12 +10,17 @@ public sealed class DirectInputProvider : IInputProvider, IDisposable
     private readonly DirectInput _input = new();
 
     public IReadOnlyList<DeviceInfo> List() =>
-        [.. _input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly).Select(Describe)];
+        [.. Instances().Select(Describe).OrderByDescending(d => d.IsGameController)];
+
+    // Some train controllers describe themselves as a generic device instead of a joystick, so list
+    // everything except mice, keyboards and pens.
+    private IEnumerable<DeviceInstance> Instances() =>
+        _input.GetDevices(DeviceClass.All, DeviceEnumerationFlags.AttachedOnly)
+            .Where(d => d.Type is not (DeviceType.Mouse or DeviceType.Keyboard or DeviceType.ScreenPointer));
 
     public IInputDevice Open(string id)
     {
-        var instance = _input.GetDevices(DeviceClass.GameControl, DeviceEnumerationFlags.AttachedOnly)
-            .FirstOrDefault(d => d.InstanceGuid.ToString() == id)
+        var instance = Instances().FirstOrDefault(d => d.InstanceGuid.ToString() == id)
             ?? throw new InvalidOperationException("The controller is not connected.");
         return new Device(new Joystick(_input, instance.InstanceGuid), Describe(instance));
     }
@@ -24,7 +29,8 @@ public sealed class DirectInputProvider : IInputProvider, IDisposable
     private static DeviceInfo Describe(DeviceInstance d)
     {
         var usb = BitConverter.ToUInt32(d.ProductGuid.ToByteArray(), 0);
-        return new(d.InstanceGuid.ToString(), d.InstanceName.TrimEnd('\0', ' '), (int)(usb & 0xFFFF), (int)(usb >> 16));
+        return new(d.InstanceGuid.ToString(), d.InstanceName.TrimEnd('\0', ' '), (int)(usb & 0xFFFF), (int)(usb >> 16),
+            d.Type is DeviceType.Joystick or DeviceType.Gamepad or DeviceType.Driving or DeviceType.Flight or DeviceType.FirstPerson);
     }
 
     public void Dispose() => _input.Dispose();
@@ -37,6 +43,8 @@ public sealed class DirectInputProvider : IInputProvider, IDisposable
         public Device(Joystick joystick, DeviceInfo info)
         {
             (_joystick, Info) = (joystick, info);
+            // Joysticks default to this range; generic devices may not. Devices without axes refuse it.
+            try { _joystick.Properties.Range = new InputRange(0, 65535); } catch (SharpDX.SharpDXException) { }
             try { _joystick.Acquire(); }
             catch { _joystick.Dispose(); throw; }
         }

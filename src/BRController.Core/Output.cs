@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Nefarius.ViGEm.Client;
+using Nefarius.ViGEm.Client.Exceptions;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
 
@@ -116,6 +118,33 @@ public sealed partial class KeyboardSink : IOutputSink
     private static partial uint SendInput(uint count, ref Input input, int size);
 }
 
+/// <summary>
+/// Entry point to the virtual pad. The ViGEm library unpacks a file when it is first touched, and a failure
+/// there is thrown before any code in <see cref="GamepadSink"/> runs, so it has to be caught from outside.
+/// </summary>
+public static class VirtualPad
+{
+    /// <summary>Returns null when the driver can be used, otherwise what is wrong and what to do.</summary>
+    public static string? FindDriverProblem()
+    {
+        if (!OperatingSystem.IsWindows()) return "The virtual pad only works on Windows.";
+        try { return Check(); }
+        catch (Exception e) { return LoadProblem(e); }
+    }
+
+    public static IOutputSink Create()
+    {
+        try { return Open(); }
+        catch (Exception e) when (e is not InvalidOperationException) { throw new InvalidOperationException(LoadProblem(e), e); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)] private static string? Check() => GamepadSink.FindDriverProblem();
+    [MethodImpl(MethodImplOptions.NoInlining)] private static IOutputSink Open() => new GamepadSink();
+
+    private static string LoadProblem(Exception e) =>
+        $"The virtual pad library could not be loaded ({e.GetBaseException().Message}). Antivirus software may be blocking it. Switch the output to Keyboard to drive without it.";
+}
+
 /// <summary>Virtual Xbox 360 pad through the ViGEmBus driver. Actions without a pad button use their key.</summary>
 public sealed class GamepadSink : IOutputSink
 {
@@ -126,14 +155,59 @@ public sealed class GamepadSink : IOutputSink
 
     public GamepadSink()
     {
-        try { _client = new(); }
+        var (client, problem) = Connect();
+        _client = client ?? throw new InvalidOperationException(problem);
+        try { _pad = PlugIn(_client); }
+        catch { _client.Dispose(); throw; }
+    }
+
+    // The first pad after installing the driver can fail while Windows is still setting the device up.
+    private static IXbox360Controller PlugIn(ViGEmClient client)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var pad = client.CreateXbox360Controller();
+            pad.AutoSubmitReport = false;
+            try
+            {
+                pad.Connect();
+                return pad;
+            }
+            catch (Exception) when (attempt < 4) { Thread.Sleep(1000); }
+            catch (Exception e)
+            {
+                throw new InvalidOperationException("ViGEmBus is installed, but Windows could not add the virtual Xbox pad. "
+                    + "Restart the PC and try again, or switch the output to Keyboard.", e);
+            }
+        }
+    }
+
+    internal static string? FindDriverProblem()
+    {
+        var (client, problem) = Connect();
+        client?.Dispose();
+        return problem;
+    }
+
+    private static (ViGEmClient? Client, string? Problem) Connect()
+    {
+        try { return (new ViGEmClient(), null); }
+        catch (VigemBusNotFoundException)
+        {
+            return (null, "The ViGEmBus driver was not found. Install it, restart the PC if it is still not found, or switch the output to Keyboard.");
+        }
+        catch (VigemBusVersionMismatchException)
+        {
+            return (null, "The installed ViGEmBus driver is a different version than this app needs. Install the current one, or switch the output to Keyboard.");
+        }
+        catch (VigemBusAccessFailedException)
+        {
+            return (null, "ViGEmBus is installed, but Windows refused access to it. Restart the PC and try again, or switch the output to Keyboard.");
+        }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Gamepad output needs the ViGEmBus driver. Install it, or switch the output to Keyboard.", e);
+            return (null, $"ViGEmBus could not be used ({e.GetType().Name}: {e.Message}). Switch the output to Keyboard to drive without it.");
         }
-        _pad = _client.CreateXbox360Controller();
-        _pad.AutoSubmitReport = false;
-        _pad.Connect();
     }
 
     public void Apply(IReadOnlySet<GameAction> held, AppConfig config)
