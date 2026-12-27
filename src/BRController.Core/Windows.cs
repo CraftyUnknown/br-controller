@@ -78,6 +78,10 @@ public static partial class RobloxWindow
     private static nint _window;
     private static bool _isRoblox;
 
+    public static bool IsPlayer(string process) =>
+        process.StartsWith("Roblox", StringComparison.OrdinalIgnoreCase)
+        && !process.Contains("Studio", StringComparison.OrdinalIgnoreCase);
+
     public static bool HasFocus()
     {
         if (!OperatingSystem.IsWindows()) return false;
@@ -90,8 +94,7 @@ public static partial class RobloxWindow
         try
         {
             using var process = Process.GetProcessById((int)pid);
-            _isRoblox = process.ProcessName.StartsWith("Roblox", StringComparison.OrdinalIgnoreCase)
-                && !process.ProcessName.Contains("Studio", StringComparison.OrdinalIgnoreCase);
+            _isRoblox = IsPlayer(process.ProcessName);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
         return _isRoblox;

@@ -1,6 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using BRController.Core;
 
@@ -25,12 +29,12 @@ public sealed class MainViewModel : Observable, IDisposable
 
     public ControllerEngine Engine { get; }
 
-    public MainViewModel(IInputProvider provider, string path)
+    public MainViewModel(IInputProvider provider, string path, IGameScreen? screen = null)
     {
         (_provider, _path) = (provider, path);
         _config = AppConfig.Load(path, out var warning);
         _message = warning ?? "";
-        Engine = new(_config, provider);
+        Engine = new(_config, provider, screen: screen);
         Engine.Failed += m => Dispatcher.UIThread.Post(() => { Message = m; Raise(nameof(IsRunning)); Raise(nameof(RunLabel)); });
 
         AxisMeters = [.. InputState.AxisNames.Select((n, i) => new AxisMeter(n, v => Engine.Simulated.SetAxis(i, v)))];
@@ -72,6 +76,16 @@ public sealed class MainViewModel : Observable, IDisposable
             Changed(null);
             foreach (var r in ActionRows) r.RaiseAll();
         });
+        TakePicture = new(ShowPicture);
+        StandardGauge = new(() =>
+        {
+            if (_config.GameHandle == GameHandle.Combined) _config.Screen.Combined = ScreenConfig.StandardCombined();
+            else (_config.Screen.Brake, _config.Screen.Power) = (ScreenConfig.StandardBrake(), ScreenConfig.StandardPower());
+            Changed(null);
+        });
+        SetGaugeFull = SetMark((g, bar) => g.Full = bar);
+        SetGaugeOff = SetMark((g, bar) => g.Off = bar);
+        SetGaugeBrake = SetMark((g, bar) => g.FullBrake = bar);
         ClearLog = new(() => { Engine.ClearLog(); LogText = ""; _lastLog = null; });
 
         _save = new(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => SaveNow()) { IsEnabled = false };
@@ -90,12 +104,13 @@ public sealed class MainViewModel : Observable, IDisposable
     // --- navigation and status ---
 
     private int _page;
-    public int Page { get => _page; set { if (Set(ref _page, value)) foreach (var p in new[] { nameof(IsDrive), nameof(IsController), nameof(IsButtons), nameof(IsGame), nameof(IsDebug) }) Raise(p); } }
+    public int Page { get => _page; set { if (!Set(ref _page, value)) return; Engine.Screen.Preview = IsScreen; foreach (var p in new[] { nameof(IsDrive), nameof(IsController), nameof(IsButtons), nameof(IsGame), nameof(IsScreen), nameof(IsDebug) }) Raise(p); } }
     public bool IsDrive => _page == 0;
     public bool IsController => _page == 1;
     public bool IsButtons => _page == 2;
     public bool IsGame => _page == 3;
-    public bool IsDebug => _page == 4;
+    public bool IsScreen => _page == 4;
+    public bool IsDebug => _page == 5;
 
     private string _message;
     public string Message { get => _message; set { if (Set(ref _message, value)) Raise(nameof(HasMessage)); } }
@@ -139,13 +154,34 @@ public sealed class MainViewModel : Observable, IDisposable
     public double PowerPercent => _snap.Demand.Power * 100;
     public double BrakePercent => _snap.Demand.Brake * 100;
     public string LeverText => Position(_snap.Target.Power, _snap.Target.Brake, _snap.Demand.Emergency);
-    public string HandleText => Position(_snap.HandlePower, _snap.HandleBrake, _snap.Status == EngineStatus.Emergency);
+    public string HandleText => Position(InGame.Power, InGame.Brake, InGame.Emergency);
     public IBrush LeverBrush => PositionBrush(_snap.Target.Power, _snap.Target.Brake, _snap.Demand.Emergency);
-    public IBrush HandleBrush => PositionBrush(_snap.HandlePower, _snap.HandleBrake, _snap.Status == EngineStatus.Emergency);
-    public double HandlePowerPercent => _snap.HandlePower * 100 / _config.Train.PowerSteps;
-    public double HandleBrakePercent => _snap.HandleBrake * 100 / _config.Train.BrakeSteps;
+    public IBrush HandleBrush => PositionBrush(InGame.Power, InGame.Brake, InGame.Emergency);
+    public double HandlePowerPercent => InGame.Power * 100 / _config.Train.PowerSteps;
+    public double HandleBrakePercent => InGame.Brake * 100 / _config.Train.BrakeSteps;
     public string HeldText => _snap.Held.Count == 0 ? "Nothing pressed" : string.Join("   ", _snap.Held.Select(a => $"{GameControls.Get(a).Title} [{OutputName(a)}]"));
     public string ConnectionText => _snap.DeviceName == "" ? "Not connected" : _snap.DeviceName;
+    /// <summary>The screen is being used and the handle is in view.</summary>
+    private bool IsSeen => _config.Screen.Enabled && _config.Output != OutputMode.DryRun && _snap.Seen is not null;
+    /// <summary>The estimate while driving; before that, what the screen shows if it is being read.</summary>
+    private (double Power, double Brake, bool Emergency) InGame
+    {
+        get
+        {
+            if (IsSeen && _snap.Status is not (EngineStatus.Driving or EngineStatus.Syncing or EngineStatus.Emergency)
+                && _snap.Seen is { } seen)
+            {
+                var (power, brake) = HandleCorrector.Steps(seen, _config.Train);
+                return (power, brake, seen.Emergency);
+            }
+            return (_snap.HandlePower, _snap.HandleBrake, _snap.Status == EngineStatus.Emergency);
+        }
+    }
+    public string HandleTitle => IsSeen ? "In-game handle (checked on screen)" : "In-game handle (estimated)";
+    public string SeenText => _snap.Seen is { } s && HandleCorrector.Steps(s, _config.Train) is var (power, brake) ? Position(power, brake, s.Emergency) : "–";
+    public IBrush SeenBrush => _snap.Seen is { } s ? PositionBrush(s.Power, s.Brake, s.Emergency) : Idle;
+    public string ScreenText => !_config.Screen.Enabled ? "Off" : _config.Output == OutputMode.DryRun ? "Not used in a dry run"
+        : _snap.Seen is null ? Engine.Screen.Status : $"Shows {SeenText}";
     public string RateText => $"{_snap.PollsPerSecond:0} polls/s";
     public string FocusText => _snap.RobloxFocused ? "Roblox has focus" : "Roblox not in focus";
     public string TrainText => $"{_config.Train.Name}, {Describe(_config.Train.PowerSteps, _config.Train.PowerNotched)} power, {Describe(_config.Train.BrakeSteps, _config.Train.BrakeNotched)} brake";
@@ -178,6 +214,7 @@ public sealed class MainViewModel : Observable, IDisposable
             for (var i = 0; i < ButtonLights.Count; i++) ButtonLights[i].Show(i < s.Buttons.Length && s.Buttons[i]);
             foreach (var r in ActionRows) r.Show(_snap.Held.Contains(r.Action));
         }
+        if (IsScreen) ShowGauges();
         if (!IsDebug) return;
         var log = Engine.ReadLog();
         if (log.LastOrDefault() is { } last && !ReferenceEquals(last, _lastLog))
@@ -193,6 +230,7 @@ public sealed class MainViewModel : Observable, IDisposable
         nameof(LeverText), nameof(HandleText), nameof(LeverBrush), nameof(HandleBrush), nameof(HandlePowerPercent),
         nameof(HandleBrakePercent), nameof(HeldText), nameof(ConnectionText), nameof(RateText), nameof(FocusText),
         nameof(HatText), nameof(CombinedValue), nameof(ThrottleValue), nameof(BrakeValue),
+        nameof(HandleTitle), nameof(SeenText), nameof(SeenBrush), nameof(ScreenText),
     ];
 
     // --- controller page ---
@@ -377,7 +415,7 @@ public sealed class MainViewModel : Observable, IDisposable
 
     public IReadOnlyList<Choice<GameHandle>> Handles { get; } =
         [new(GameHandle.Combined, "One handle (W/S does power and brake)"), new(GameHandle.TwoHandle, "Two handles (W/S power, A/D brake)")];
-    public Choice<GameHandle>? Handle { get => Handles.First(h => h.Value == _config.GameHandle); set { if (value is not null) { _config.GameHandle = value.Value; Changed(); } } }
+    public Choice<GameHandle>? Handle { get => Handles.First(h => h.Value == _config.GameHandle); set { if (value is not null) { _config.GameHandle = value.Value; Changed(null); } } }
 
     public IReadOnlyList<Choice<OutputMode>> Outputs { get; } =
         [new(OutputMode.Keyboard, "Keyboard (no driver needed)"), new(OutputMode.Gamepad, "Virtual Xbox 360 pad (needs ViGEmBus)"), new(OutputMode.DryRun, "Dry run (send nothing)")];
@@ -398,6 +436,96 @@ public sealed class MainViewModel : Observable, IDisposable
     public bool OnlyWhenRobloxFocused { get => _config.OnlyWhenRobloxFocused; set { _config.OnlyWhenRobloxFocused = value; Changed(); } }
     public decimal? TapMs { get => _config.TapMs; set { if (value is { } v) { _config.TapMs = (int)v; Changed(); } } }
     public decimal? GapMs { get => _config.GapMs; set { if (value is { } v) { _config.GapMs = (int)v; Changed(); } } }
+
+    // --- screen page ---
+
+    public bool ReadScreen { get => _config.Screen.Enabled; set { _config.Screen.Enabled = value; Changed(); } }
+    public string ScreenStatus => Engine.Screen.Status;
+    public bool IsOneHandle => _config.GameHandle == GameHandle.Combined;
+    public bool IsTwoHandles => !IsOneHandle;
+
+    private bool _markPower;
+    public bool MarkPower { get => _markPower; set { if (Set(ref _markPower, value)) { Raise(nameof(MarkBrake)); Raise(nameof(GaugeBox)); } } }
+    public bool MarkBrake { get => !_markPower; set => MarkPower = !value; }
+    private int GaugeIndex => IsTwoHandles && _markPower ? 1 : 0;
+    private Gauge Gauge => IsOneHandle ? _config.Screen.Combined : _markPower ? _config.Screen.Power : _config.Screen.Brake;
+
+    public Command TakePicture { get; }
+    public Command StandardGauge { get; }
+    public Command SetGaugeFull { get; }
+    public Command SetGaugeOff { get; }
+    public Command SetGaugeBrake { get; }
+
+    private Bitmap? _picture;
+    public Bitmap? Picture { get => _picture; private set { var old = _picture; if (Set(ref _picture, value)) { Raise(nameof(HasPicture)); old?.Dispose(); } } }
+    public bool HasPicture => _picture is not null;
+
+    /// <summary>The marked box in pixels of the picture.</summary>
+    public Rect GaugeBox
+    {
+        get
+        {
+            if (_picture is not { } p) return default;
+            // Until it is moved, the standard box may be scaled to the window; show the one really in use.
+            var boxes = Engine.Screen.Boxes;
+            var b = Gauge.IsStandard && GaugeIndex < boxes.Count && boxes.Count == (IsOneHandle ? 1 : 2)
+                ? boxes[GaugeIndex] : Gauge.In(p.PixelSize.Width, p.PixelSize.Height);
+            return new(b.X, b.Y, b.Width, b.Height);
+        }
+        set
+        {
+            if (_picture is not { } p) return;
+            Gauge.MoveTo(new((int)value.X, (int)value.Y, (int)value.Width, (int)value.Height), p.PixelSize.Width, p.PixelSize.Height);
+            // Both gauges are looked for at the same scale, so the other one is no longer standard either.
+            if (IsTwoHandles) (_config.Screen.Brake.IsStandard, _config.Screen.Power.IsStandard) = (false, false);
+            Changed();
+        }
+    }
+
+    private async void ShowPicture()
+    {
+        ScreenImage? image = null;
+        try { image = await Task.Run(Engine.Screen.TakePicture); }
+        catch (Exception e) { Message = $"No picture could be taken: {e.Message}"; return; }
+        Message = image is null ? "The Roblox window was not found or is minimised." : "";
+        if (image is null) return;
+        Picture = ToBitmap(image);
+        Raise(nameof(GaugeBox));
+    }
+
+    private Command SetMark(Action<Gauge, double> store) => new(() =>
+    {
+        var bars = Engine.Screen.Bars;
+        if (GaugeIndex >= bars.Count || bars[GaugeIndex] is not { } bar) { Message = "The handle bar is not visible on the gauge."; return; }
+        Message = "";
+        store(Gauge, bar);
+        Changed(null);
+    });
+
+    private IReadOnlyList<ScreenImage> _shown = [];
+    public ObservableCollection<Bitmap> GaugeImages { get; } = [];
+
+    private void ShowGauges()
+    {
+        Raise(nameof(ScreenStatus));
+        var images = Engine.Screen.Images;
+        if (ReferenceEquals(images, _shown)) return;
+        _shown = images;
+        Raise(nameof(GaugeBox)); // the watcher picks the scale
+        var old = GaugeImages.ToList();
+        GaugeImages.Clear();
+        foreach (var i in images) GaugeImages.Add(ToBitmap(i));
+        foreach (var o in old) o.Dispose();
+    }
+
+    private static WriteableBitmap ToBitmap(ScreenImage image)
+    {
+        var bitmap = new WriteableBitmap(new PixelSize(image.Width, image.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+        using var target = bitmap.Lock();
+        for (var y = 0; y < image.Height; y++)
+            Marshal.Copy(image.Bgra, y * image.Width * 4, target.Address + y * target.RowBytes, image.Width * 4);
+        return bitmap;
+    }
 
     // --- debug page ---
 

@@ -36,6 +36,10 @@ jobs:
           $app.Refresh()
           if ($app.HasExited) { throw "The app exited with code $($app.ExitCode)" }
           if ($app.MainWindowTitle -ne 'BR Controller') { throw "No main window (title '$($app.MainWindowTitle)')" }
+          # The app's own window stands in for Roblox to check that a window can be captured.
+          $env:CAPTURE_PROCESS = 'BRController'
+          dotnet test tests/BRController.Tests -c Release --no-build --filter Real_window_can_be_captured
+          if ($LASTEXITCODE -ne 0) { throw 'The window could not be captured' }
           $app.CloseMainWindow() | Out-Null
           if (-not $app.WaitForExit(10000)) { throw 'The app did not close' }
       - uses: actions/upload-artifact@v4

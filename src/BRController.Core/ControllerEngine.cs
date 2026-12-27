@@ -6,7 +6,8 @@ public enum EngineStatus { NoDevice, Stopped, WaitingForNeutral, WaitingForRoblo
 
 public sealed record EngineSnapshot(
     EngineStatus Status, string DeviceName, InputState? Input, LeverDemand Demand, HandleTarget Target,
-    double HandlePower, double HandleBrake, IReadOnlyList<GameAction> Held, bool RobloxFocused, double PollsPerSecond)
+    double HandlePower, double HandleBrake, IReadOnlyList<GameAction> Held, bool RobloxFocused, double PollsPerSecond,
+    ScreenReading? Seen = null)
 {
     public static readonly EngineSnapshot Empty =
         new(EngineStatus.NoDevice, "", null, default, default, 0, 0, [], false, 0);
@@ -37,6 +38,8 @@ public sealed class ControllerEngine : IDisposable
     // Owned by the engine thread.
     private readonly HandleDriver _driver = new();
     private readonly LeverReader _lever = new();
+    private readonly HandleCorrector _corrector = new();
+    private bool _gaveUpLogged;
     private IInputDevice? _device;
     private IOutputSink? _sink;
     private OutputMode _sinkMode;
@@ -48,6 +51,8 @@ public sealed class ControllerEngine : IDisposable
     private HashSet<GameAction> _held = [];
     private string _lastOpenError = "";
 
+    /// <summary>Reads the in-game handle from the Roblox window.</summary>
+    public ScreenWatcher Screen { get; }
     public SimulatedDevice Simulated { get; } = new();
     public EngineSnapshot Snapshot { get; private set; } = EngineSnapshot.Empty;
 
@@ -55,8 +60,9 @@ public sealed class ControllerEngine : IDisposable
     public event Action<string>? Failed;
 
     public ControllerEngine(AppConfig config, IInputProvider provider,
-        Func<OutputMode, IOutputSink>? createSink = null, Func<bool>? robloxFocused = null)
+        Func<OutputMode, IOutputSink>? createSink = null, Func<bool>? robloxFocused = null, IGameScreen? screen = null)
     {
+        Screen = new(config, screen ?? new RobloxScreen());
         _config = config.Clone();
         _provider = provider;
         _createSink = createSink ?? CreateSink;
@@ -72,7 +78,11 @@ public sealed class ControllerEngine : IDisposable
         _ => new KeyboardSink(),
     };
 
-    public void Launch() => _thread.Start();
+    public void Launch()
+    {
+        Screen.Launch();
+        _thread.Start();
+    }
 
     public bool Enabled
     {
@@ -93,6 +103,7 @@ public sealed class ControllerEngine : IDisposable
     public void Update(AppConfig config)
     {
         var next = config.Clone();
+        Screen.Update(next);
         lock (_gate)
         {
             _reopen |= next.DeviceId != _config.DeviceId;
@@ -205,7 +216,7 @@ public sealed class ControllerEngine : IDisposable
         _held = held;
 
         Snapshot = new(status, _device?.Info.Name ?? "", input, demand, target,
-            _driver.Power, _driver.Brake, [.. held], _focused, MeasureRate(now));
+            _driver.Power, _driver.Brake, [.. held], _focused, MeasureRate(now), Screen.Latest);
     }
 
     private EngineStatus Drive(AppConfig config, InputState input, LeverDemand demand, HandleTarget target,
@@ -242,7 +253,15 @@ public sealed class ControllerEngine : IDisposable
         {
             if (!demand.IsNeutralPower) return EngineStatus.WaitingForNeutral;
             _armed = true;
-            sync = true;
+            _corrector.Reset();
+            // With the handle in view there is no need to go to full brake to find it.
+            if (Seen(config) is { AgeMs: < 300 } seen)
+            {
+                var (power, brake) = HandleCorrector.Steps(seen, config.Train);
+                _driver.Place(power, brake);
+                Log("screen", $"Handle is at {Position(power, brake)}");
+            }
+            else sync = true;
         }
         if (sync)
         {
@@ -251,9 +270,20 @@ public sealed class ControllerEngine : IDisposable
             _driver.Sync(config.Train);
         }
 
+        if (_corrector.Check(now, Seen(config), _driver, target, config.Train))
+            Log("screen", $"Corrected to {Position(_driver.Power, _driver.Brake)}");
+        if (_corrector.GaveUp && !_gaveUpLogged) Log("screen", "The handle keeps showing something else. Ignoring the screen until the lever moves.");
+        _gaveUpLogged = _corrector.GaveUp;
+
         if (_driver.Tick(now, target, config) is { } key) held.Add(key);
         return _driver.IsSyncing ? EngineStatus.Syncing : EngineStatus.Driving;
     }
+
+    // In a dry run the in-game handle does not follow, so there is nothing to compare.
+    private ScreenReading? Seen(AppConfig config) => config.Screen.Enabled && config.Output != OutputMode.DryRun ? Screen.Latest : null;
+
+    private static string Position(double power, double brake) =>
+        brake > 0.05 ? $"B{brake:0.#}" : power > 0.05 ? $"P{power:0.#}" : "N";
 
     private InputState? Poll(AppConfig config, double now)
     {
@@ -328,5 +358,6 @@ public sealed class ControllerEngine : IDisposable
     {
         _stop.Cancel();
         if (_thread.IsAlive) _thread.Join(2000);
+        Screen.Dispose();
     }
 }

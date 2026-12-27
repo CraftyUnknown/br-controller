@@ -29,6 +29,7 @@
           <ListBoxItem Content="Controller"/>
           <ListBoxItem Content="Buttons"/>
           <ListBoxItem Content="Train and output"/>
+          <ListBoxItem Content="Screen reading"/>
           <ListBoxItem Content="Debug"/>
         </ListBox>
       </DockPanel>
@@ -67,7 +68,7 @@
               </Border>
               <Border Classes="panel" Grid.Column="2">
                 <StackPanel Spacing="10">
-                  <TextBlock Classes="head" Text="In-game handle (estimated)"/>
+                  <TextBlock Classes="head" Text="{Binding HandleTitle}"/>
                   <TextBlock Text="{Binding HandleText}" Foreground="{Binding HandleBrush}" FontSize="64" FontWeight="Bold"/>
                   <TextBlock Classes="muted" Text="Power"/>
                   <ProgressBar Classes="power" Value="{Binding HandlePowerPercent}" Height="10"/>
@@ -77,18 +78,20 @@
               </Border>
             </Grid>
             <Border Classes="panel">
-              <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto" >
+              <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
                 <TextBlock Classes="muted" Text="Sending" Margin="0,5"/>
                 <TextBlock Grid.Column="1" Text="{Binding HeldText}" Margin="0,5" TextWrapping="Wrap"/>
                 <TextBlock Grid.Row="1" Classes="muted" Text="Train" Margin="0,5"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TrainText}" Margin="0,5"/>
                 <TextBlock Grid.Row="2" Classes="muted" Text="Controller" Margin="0,5"/>
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ConnectionText}" Margin="0,5"/>
-                <Button Grid.Column="2" Grid.RowSpan="3" VerticalAlignment="Center" Content="Re-sync handle" Command="{Binding Sync}"
+                <TextBlock Grid.Row="3" Classes="muted" Text="Game screen" Margin="0,5"/>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ScreenText}" Margin="0,5" TextWrapping="Wrap"/>
+                <Button Grid.Column="2" Grid.RowSpan="4" VerticalAlignment="Center" Content="Re-sync handle" Command="{Binding Sync}"
                         ToolTip.Tip="Applies full brake in the game, then follows your lever again"/>
               </Grid>
             </Border>
-            <TextBlock Classes="muted" Text="If the two positions stop matching the cab, move your lever to full brake or re-sync."/>
+            <TextBlock Classes="muted" Text="If the two positions stop matching the cab, move your lever to full brake or re-sync. Screen reading can do this for you."/>
           </StackPanel>
         </ScrollViewer>
 
@@ -272,6 +275,57 @@
           </StackPanel>
         </ScrollViewer>
 
+        <!-- Screen reading -->
+        <ScrollViewer IsVisible="{Binding IsScreen}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="title" Text="Screen reading"/>
+              <TextBlock Classes="muted" Text="Reads the handle gauge in the Roblox window and corrects the in-game handle when it does not match your lever."/>
+            </StackPanel>
+            <Border Classes="panel">
+              <Grid ColumnDefinitions="*,24,Auto">
+                <StackPanel Spacing="10">
+                  <CheckBox Content="Correct the handle from the screen" IsChecked="{Binding ReadScreen}"/>
+                  <StackPanel Orientation="Horizontal" Spacing="14">
+                    <TextBlock Text="{Binding SeenText}" Foreground="{Binding SeenBrush}" FontSize="44" FontWeight="Bold" MinWidth="80"/>
+                    <TextBlock Classes="muted" Text="{Binding ScreenStatus}" VerticalAlignment="Center" MaxWidth="330"/>
+                  </StackPanel>
+                  <TextBlock Classes="muted" Text="Before turning this on, move the handle in the game and check that this shows the same position."/>
+                </StackPanel>
+                <ItemsControl Grid.Column="2" ItemsSource="{Binding GaugeImages}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate><Image Source="{Binding}" Height="150" MaxWidth="150"/></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </Border>
+            <Border Classes="panel">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="head" Text="If the position is wrong or missing"/>
+                <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding IsTwoHandles}">
+                  <RadioButton GroupName="gauge" Content="Brake gauge" IsChecked="{Binding MarkBrake}"/>
+                  <RadioButton GroupName="gauge" Content="Power gauge" IsChecked="{Binding MarkPower}"/>
+                </StackPanel>
+                <TextBlock Classes="muted" Text="1. Take a picture and drag a box around the gauge only. Scroll to zoom."/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Take picture of Roblox" Command="{Binding TakePicture}"/>
+                  <Button Content="Use standard position" Command="{Binding StandardGauge}"/>
+                </StackPanel>
+                <vm:RegionPicker Picture="{Binding Picture}" Box="{Binding GaugeBox, Mode=TwoWay}" IsVisible="{Binding HasPicture}" Height="340"/>
+                <TextBlock Classes="muted" Text="2. Move the handle in the game to each of these positions, then come back and press the matching button."/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Set full power" Command="{Binding SetGaugeFull}" IsVisible="{Binding IsOneHandle}"/>
+                  <Button Content="Set neutral" Command="{Binding SetGaugeOff}" IsVisible="{Binding IsOneHandle}"/>
+                  <Button Content="Set full service brake" Command="{Binding SetGaugeBrake}" IsVisible="{Binding IsOneHandle}"/>
+                  <Button Content="Set off" Command="{Binding SetGaugeOff}" IsVisible="{Binding IsTwoHandles}"/>
+                  <Button Content="Set full (not emergency)" Command="{Binding SetGaugeFull}" IsVisible="{Binding IsTwoHandles}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
         <!-- Debug -->
         <DockPanel IsVisible="{Binding IsDebug}">
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
@@ -314,11 +368,13 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Grid ColumnDefinitions="Auto,14,Auto,30,Auto,14,Auto" >
+                <Grid ColumnDefinitions="Auto,10,Auto,22,Auto,10,Auto,22,Auto,10,Auto">
                   <TextBlock Classes="muted" Text="Lever" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding LeverText}" Foreground="{Binding LeverBrush}" FontSize="22" FontWeight="Bold"/>
                   <TextBlock Grid.Column="4" Classes="muted" Text="In-game (est.)" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="6" Text="{Binding HandleText}" Foreground="{Binding HandleBrush}" FontSize="22" FontWeight="Bold"/>
+                  <TextBlock Grid.Column="8" Classes="muted" Text="Screen" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="10" Text="{Binding SeenText}" Foreground="{Binding SeenBrush}" FontSize="22" FontWeight="Bold"/>
                 </Grid>
               </StackPanel>
             </Border>

@@ -28,10 +28,13 @@ public class EngineTests
         e.Simulated.SetAxis(0, 0);
         e.Simulated.SetAxis(1, 0);
         e.Launch();
-        return e;
+        return _engine = e;
     }
 
-    private static void Until(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, 5000));
+    private ControllerEngine? _engine;
+
+    private void Until(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(condition, 5000),
+        $"Status {_engine?.Snapshot.Status}. Log:\n{string.Join('\n', _engine?.ReadLog().Select(l => $"{l.Stamp} {l.Kind} {l.Text}") ?? [])}");
 
     [Fact]
     public void Waits_for_neutral_then_syncs_then_drives()
@@ -42,7 +45,7 @@ public class EngineTests
         Until(() => e.Snapshot.Status == EngineStatus.WaitingForNeutral);
         Assert.Empty(_sink.Seen);
         e.Simulated.SetAxis(0, 0);
-        Until(() => e.Snapshot.Status == EngineStatus.Syncing);
+        Until(() => _sink.Saw(GameAction.ThrottleDown));
         Until(() => e.Snapshot.Status == EngineStatus.Driving && e.Snapshot.HandleBrake == 0);
         e.Simulated.SetAxis(0, 1);
         Until(() => e.Snapshot.HandlePower == 4);

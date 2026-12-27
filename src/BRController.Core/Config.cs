@@ -67,6 +67,8 @@ public sealed class AppConfig
     public int TapMs { get; set; } = 50;
     public int GapMs { get; set; } = 50;
 
+    public ScreenConfig Screen { get; set; } = new();
+
     public List<ButtonBinding> Buttons { get; set; } = [];
     /// <summary>Controller button that re-syncs the in-game handle.</summary>
     public InputRef? SyncInput { get; set; }
@@ -105,6 +107,7 @@ public sealed class AppConfig
     /// <summary>Repairs values a hand-edited or older file may be missing.</summary>
     public AppConfig Normalise()
     {
+        Screen ??= new();
         if (Trains.Count == 0) Trains = TrainProfile.Defaults();
         foreach (var t in Trains)
         {

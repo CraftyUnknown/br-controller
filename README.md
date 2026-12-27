@@ -21,7 +21,7 @@ moves the in-game handle to match your lever. Any controller that Windows sees a
 
 > [!NOTE]
 > This is an early version. It has been tested with the built-in simulated controller, but not yet with a
-> real TSC-X or inside the game. [Reports](https://github.com/CraftyUnknown/br-controller/issues) are welcome.
+> real TSC-X or inside the game. Screen reading has only been tested on drawn test pictures. [Reports](https://github.com/CraftyUnknown/br-controller/issues) are welcome.
 
 **Contents:** [Features](#features) · [Setup guide](#setup-guide) · [Controllers](#controllers) ·
 [Game controls](#game-controls) · [Trains](#trains) · [Troubleshooting](#troubleshooting) ·
@@ -34,6 +34,7 @@ moves the in-game handle to match your lever. Any controller that Windows sees a
 | **Lever setup** | One combined lever, or separate throttle and brake levers, with calibration and dead zones |
 | **Button learning** | Press Learn, then the button on your controller |
 | **Train profiles** | Nine built in, and you can add your own |
+| **Screen reading** | Optional: reads the handle gauge in the Roblox window and corrects the handle when it does not match your lever |
 | **Two outputs** | Keyboard without any driver, or a virtual Xbox 360 pad |
 | **Roblox only** | By default, nothing is sent unless the Roblox window has focus |
 | **Debug page** | Live inputs, a log of every key press, and a test button for each function |
@@ -88,6 +89,29 @@ a key in the game, change it here too.
 1. Press **Start** and switch to Roblox.
 2. Put the throttle in neutral once. The app applies full brake to find out where the in-game handle is.
 3. When the app shows **Driving**, the handle follows your lever.
+
+### 6. Let the app check the handle (optional)
+
+<img src="docs/screen.png" alt="Screen reading page showing the position read from the handle gauge" width="700">
+
+The app can read the handle gauge in the game's driving display, which has a red bar at the handle's position.
+If the game missed a key press, the app sees it and moves the handle to where it should be. (The gauge in the
+picture above is a test drawing.)
+
+1. Sit in the driving seat, then open **Screen reading**.
+2. Move the handle in the game with the keyboard. The page should show the same position.
+3. If it does, tick **Correct the handle from the screen**.
+
+If the position is wrong or missing, for example because you moved the gauge in the game's *Driver HUD
+Designer*:
+
+1. Press **Take picture of Roblox** and drag a box around the gauge. Scroll to zoom. With two handles, do this
+   for the brake gauge and the power gauge.
+2. Move the handle in the game to each position named on the buttons, and press the matching **Set** button
+   each time.
+
+With this on, driving starts without going to full brake first. When the gauge is hidden, for example by the
+map, the app carries on with its estimate.
 
 ## Controllers
 
@@ -158,7 +182,9 @@ The **Debug** page shows what the controller sends and which keys the app presse
 | Stuck on "Waiting for Roblox" | Click into the Roblox window |
 | Roblox does not react | If Roblox runs as administrator, start BR Controller as administrator too |
 | In-game handle does not match the lever | Move the lever to full brake, or press **Re-sync handle**. You can put this on a controller button |
-| It keeps drifting on a stepless train | Adjust **Key hold from zero to full**: raise it if the handle stops short, lower it if it goes too far |
+| Screen reading says "No handle bar found" | Check that the driving display is showing. Then mark the gauge as described in [step 6](#6-let-the-app-check-the-handle-optional) |
+| Screen reading is off by a notch | Check that the right train is chosen, then use the **Set** buttons on the Screen reading page |
+| It keeps drifting on a stepless train | Turn on Screen reading, or adjust **Key hold from zero to full**: raise it if the handle stops short, lower it if it goes too far |
 | Notches are skipped | Raise **Tap / pause** |
 | Wrong key on a non-US keyboard | Set **Keys are matched** to *By key letter* |
 | Roblox also reacts to the controller itself | Hide it with [HidHide](https://github.com/nefarius/HidHide/releases) and allow `BRController.exe` |
@@ -175,6 +201,10 @@ position into key presses:
 
 The game does not report where its handle is, so the app keeps an estimate, which lag can throw off. At full
 brake and full power the app pushes slightly past the end of travel, which makes the estimate exact again.
+
+With **Screen reading** on, the app compares the estimate with the gauge once the handle has come to rest. When
+two readings in a row disagree with the estimate, it corrects the estimate and moves the handle the rest of the
+way. It looks only at the picture of the Roblox window and does not touch the game itself.
 
 ## Building from source
 
@@ -201,5 +231,8 @@ new tag such as `v0.2.0`, or push the tag with git. GitHub Actions then tests th
 
 The control bindings, notch counts, handle timings and Zuiki axis values come from
 [BRMascon](https://github.com/lmaodick1239/BRMascon). No code was copied from it.
+
+The standard position and scale of the handle gauge come from
+[BRautodrive](https://github.com/Yin4362/BRautodrive). No code was copied from it either.
 
 BR Controller is not affiliated with British Railway, Roblox, SimWorkshop or Zuiki.

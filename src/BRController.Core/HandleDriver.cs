@@ -3,7 +3,8 @@ namespace BRController.Core;
 /// <summary>
 /// Moves the in-game handle to a target using only key presses.
 ///
-/// The game never reports where its handle is, so this keeps an estimate. Notched handles move one
+/// The game does not report where its handle is, so this keeps an estimate, which <see cref="HandleCorrector"/>
+/// can check against the screen. Notched handles move one
 /// step per tap; stepless handles move for as long as the key is held. Whenever the handle is sent to
 /// an end stop it is pushed a little past it, which cancels any error built up by lag.
 /// </summary>
@@ -38,6 +39,20 @@ public sealed class HandleDriver
     public double Power => Math.Clamp(_power.Position, 0, _power.Steps);
     public double Brake => Math.Clamp(_brake.Position, 0, _brake.Steps);
     public bool IsSyncing { get; private set; }
+
+    /// <summary>A key is being pressed, or full brake is still being looked for.</summary>
+    public bool IsBusy => _move is not null || IsSyncing;
+    /// <summary>When the last key press ended (ms).</summary>
+    public double IdleSince { get; private set; }
+
+    /// <summary>Takes over a position that is known from elsewhere.</summary>
+    public void Place(double power, double brake)
+    {
+        _move = null;
+        (_power.Position, _brake.Position) = (power, brake);
+        _power.AtStop = _brake.AtStop = true;
+        IsSyncing = false;
+    }
 
     /// <summary>
     /// Forgets the estimate and drives to full service brake, which can be reached for certain from
@@ -119,6 +134,7 @@ public sealed class HandleDriver
         _brake.Clamp();
         _move = null;
         _idleUntil = now + gapMs;
+        IdleSince = now;
     }
 
     private Move? Next(HandleTarget target, GameHandle handle)
