@@ -37,6 +37,10 @@ jobs:
           if ($app.HasExited) { throw "The app exited with code $($app.ExitCode)" }
           if ($app.MainWindowTitle -ne 'BR Controller') { throw "No main window (title '$($app.MainWindowTitle)')" }
           # The app's own window stands in for Roblox to check that a window can be captured.
+          # Keep it on top and clear of the taskbar, as the screen here is small.
+          Add-Type -Name Native -Namespace Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);'
+          if (-not [Win.Native]::SetWindowPos($app.MainWindowHandle, [IntPtr]::new(-1), 0, 0, 980, 640, 0)) { throw 'The window could not be moved' }
+          Start-Sleep 2
           $env:CAPTURE_PROCESS = 'BRController'
           dotnet test tests/BRController.Tests -c Release --no-build --filter Real_window_can_be_captured
           if ($LASTEXITCODE -ne 0) { throw 'The window could not be captured' }
